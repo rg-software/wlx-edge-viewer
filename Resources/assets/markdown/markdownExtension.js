@@ -69,7 +69,6 @@ function escapeHtml(str){
     {char:"<",entity:"&lt;"},
     {char:">",entity:"&gt;"},
     {char:"\"",entity:"&quot;"},
-    {char:"\x20",entity:"&nbsp;"},
     {char:"–",entity:"&ndash;"},
     {char:"—",entity:"&mdash;"},
     {char:"©",entity:"&copy;"},
@@ -87,9 +86,15 @@ function slugify(text) {
   return text
     .toLowerCase()
     .trim()
-    .replace(/[^\w\s-]/g, '')
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .replace(/[\s_-]+/g, '-')
     .replace(/^-+|-+$/g, '');
+}
+
+function _mdFindAnchor(fragment) {
+  let id = fragment;
+  try { id = decodeURIComponent(fragment); } catch (e) {}
+  return document.getElementById(id);
 }
 
 const customRenderer = {
@@ -112,10 +117,56 @@ const _mdNav = { stack: [], pos: -1 };
 // fetch allowlist ignores registerScheme) but XMLHttpRequest works for ev://
 // on Linux and http://local.example on Windows (WebView2). Used for
 // in-viewer cross-file navigation.
+//
+// Page-requested host file read (issue #86, Option B): on Windows network
+// shares the loader is served through evh://, which XHR cannot reach from
+// the opaque NavigateToString origin. For evh: URLs the host reads the file
+// (postMessage CMD_READFILE, same mapping + containment as the scheme
+// handler) and replies via window.__evHostReadDone. Linux (ev://) and local
+// files (http://local.example) keep the XHR path above.
+let _mdReadSeq = 0;
+const _mdReadPending = new Map();
+
+window.__evHostReadDone = function (id, b64) {
+  const key = Number(id);
+  const p = _mdReadPending.get(key);
+  if (!p) return;
+  _mdReadPending.delete(key);
+  clearTimeout(p.timer);
+  if (typeof b64 === 'string') {
+    try {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      p.resolve(bytes);
+    } catch (e) { p.reject(e); }
+  } else {
+    p.reject(new Error('host read failed'));
+  }
+};
+
 function _mdEvFetch(url) {
+  const href = String(url);
+  if (href.startsWith('evh:') && window.chrome && window.chrome.webview &&
+      typeof window.chrome.webview.postMessage === 'function') {
+    return new Promise(function (resolve, reject) {
+      const id = ++_mdReadSeq;
+      const timer = setTimeout(function () {
+        if (_mdReadPending.delete(id)) reject(new Error('host read timeout'));
+      }, 15000);
+      _mdReadPending.set(id, { resolve: resolve, reject: reject, timer: timer });
+      try {
+        window.chrome.webview.postMessage('CMD_READFILE|' + id + '|' + href);
+      } catch (e) {
+        _mdReadPending.delete(id);
+        clearTimeout(timer);
+        reject(e);
+      }
+    });
+  }
   return new Promise(function (resolve, reject) {
     const x = new XMLHttpRequest();
-    x.open('GET', url);
+    x.open('GET', href);
     x.responseType = 'arraybuffer';
     x.onload = function () {
       if (x.status >= 200 && x.status < 300)
@@ -127,7 +178,7 @@ function _mdEvFetch(url) {
   });
 }
 
-function _mdNavigate(href) {
+function _mdNavigate(href, push) {
   const url = new URL(href, document.baseURI);
   _mdEvFetch(url.href).then(async t => {
     const decoder = new TextDecoder(detect_charset(t));
@@ -141,12 +192,13 @@ function _mdNavigate(href) {
 
     const hash = url.hash;
     if (hash) {
-      const el = document.getElementById(hash.slice(1));
+      const el = _mdFindAnchor(hash.slice(1));
       if (el) el.scrollIntoView();
     }
 
-    _mdUpdateButtons();
-  }).catch(() => {});
+    if (push && window.__MD_NAVIGATION__) _mdPushNav(url.href);
+    else _mdUpdateButtons();
+  }).catch((e) => { console.warn('navigation failed:', href, e); });
 }
 
 function _mdPushNav(href) {
@@ -196,13 +248,15 @@ document.addEventListener('click', (e) => {
   const link = e.target.closest('a');
   if (!link) return;
 
-  const href = link.getAttribute('href');
+  let href = link.getAttribute('href');
   if (!href) return;
+  // Windows-style relative links: ".\file.md" arrives percent-encoded as ".%5Cfile.md".
+  // Windows file names cannot contain "\", so this replacement is safe.
+  href = href.replace(/%5C/gi, '/').replace(/\\/g, '/');
 
   if (href.startsWith('#')) {
     e.preventDefault();
-    const id = href.slice(1);
-    const el = document.getElementById(id);
+    const el = _mdFindAnchor(href.slice(1));
     if (el) el.scrollIntoView();
     return;
   }
@@ -213,8 +267,7 @@ document.addEventListener('click', (e) => {
     const linkDir = url.pathname.replace(/\/[^/]*$/, '/');
     if (curDir === linkDir) {
       e.preventDefault();
-      if (window.__MD_NAVIGATION__) _mdPushNav(url.href);
-      _mdNavigate(url.href);
+      _mdNavigate(url.href, true);
     }
   }
 });
