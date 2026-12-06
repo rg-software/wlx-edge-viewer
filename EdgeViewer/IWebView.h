@@ -45,6 +45,16 @@ public:
 	virtual void SetCurrentFileDirectory(const std::filesystem::path&) {}
 	virtual std::filesystem::path GetCurrentFileDirectory() const { return {}; }
 
+	// Page-requested host-side file read (issue #86, Option B): in-viewer
+	// cross-file navigation on Windows network shares, where XHR from the
+	// opaque NavigateToString origin cannot reach the evh:// custom scheme.
+	// The page posts CMD_READFILE|<id>|<url>; the backend reads the file
+	// with the same mapping + containment as its scheme handler and
+	// replies via window.__evHostReadDone(<id>, '<base64>' | null).
+	// Default no-op (Linux serves ev:// host-side already, so its XHR
+	// path needs no bridge).
+	virtual void ServeHostFileRead(const std::wstring&, const std::wstring&) {}
+
 	// Manual encoding selection (issue #66): the host-side native
 	// "Encoding" submenu is only meaningful on views whose processor can
 	// re-decode its source bytes (HTML, MHT). The processor reports this

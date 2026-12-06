@@ -40,6 +40,13 @@ public:
 	std::wstring GetAutoSuggestedTag() const override;
 	void OnEncodingApplyFailed() override;
 
+	// Issue #86 (Option B): page-requested host-side file read for
+	// in-viewer cross-file navigation on network shares, served through
+	// the evh:// scheme whose handler XHR cannot reach from the opaque
+	// NavigateToString origin. The host reads the file and replies with
+	// window.__evHostReadDone(<id>, '<base64>' | null).
+	void ServeHostFileRead(const std::wstring& reqId, const std::wstring& url) override;
+
 	// Windows-only accessors used by the EdgeLister WndProc for resize/focus.
 	// Not part of the IWebView contract.
 	wil::com_ptr<ICoreWebView2Controller> GetController() const { return mController; }
@@ -54,6 +61,10 @@ private:
 	// Translation + serving half of the evh:// handler (see .cpp).
 	bool BuildForcedHtmlResponse(const wchar_t* uri, ICoreWebView2Environment* environment,
 	                             ICoreWebView2WebResourceResponse** outResponse);
+	// Issue #86 (Option B): maps an evh:// URI to a validated in-folder
+	// file path (same mapping + containment as BuildForcedHtmlResponse)
+	// for a page-requested host-side read (ServeHostFileRead).
+	bool ResolveEvhFilePath(const wchar_t* uri, std::filesystem::path& outPath);
 	// Guard for m_hostFolders (written on OpenIn, read on the
 	// WebResourceRequested callback thread).
 	std::mutex m_hostFoldersMutex;

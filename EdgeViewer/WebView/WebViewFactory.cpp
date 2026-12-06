@@ -419,6 +419,18 @@ void ParseAndPostMessage(ICoreWebView2Controller* controller, ICoreWebView2* web
 			if (auto it = gs_Views.find(static_cast<void*>(hWnd)); it != gs_Views.end())
 				it->second->OnEncodingApplyFailed();
 		}
+		else if (tokens[0] == L"CMD_READFILE")
+		{
+			// Issue #86 (Option B): page-side fetch of an evh:// URL from a
+			// loader on a network share, where XHR from the opaque
+			// NavigateToString origin cannot reach the custom scheme. The
+			// host reads the file (same mapping + containment as the evh://
+			// scheme handler) and replies with window.__evHostReadDone.
+			// tokens[1] = request id, tokens[2] = evh:// URL.
+			if (tokens.size() >= 3)
+				if (auto it = gs_Views.find(static_cast<void*>(hWnd)); it != gs_Views.end())
+					it->second->ServeHostFileRead(tokens[1], tokens[2]);
+		}
 	}
 }
 

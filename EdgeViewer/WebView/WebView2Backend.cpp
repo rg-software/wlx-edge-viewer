@@ -4,6 +4,7 @@
 
 #include <wrl.h>
 #include <shlwapi.h>
+#include <wincrypt.h> // For Base64 encoding (CryptBinaryToStringW)
 #include <format>
 #include <fstream>
 #include <vector>
@@ -239,17 +240,12 @@ void WebView2Backend::InstallForcedHtmlSchemeHandler()
 		&m_forcedHtmlToken);
 }
 
-// Map an evh://<host>/<escapedRel> URI to <folder>/<rel>, read the file, and
-// build a WebResourceResponse whose Content-Type is text/html for .xml/.xhtml
-// (so forced documents render as HTML). Returns false if the host is unmapped
-// or the file is unreadable.
-bool WebView2Backend::BuildForcedHtmlResponse(
-	const wchar_t* uri,
-	ICoreWebView2Environment* environment,
-	ICoreWebView2WebResourceResponse** outResponse)
+// Map an evh://<host>/<escapedRel> URI to a validated in-folder file
+// path (mapping + containment). Shared by the scheme handler and the
+// page-requested host read (ServeHostFileRead). Returns false when the
+// host is unmapped, the path doesn't decode, or it escapes the folder.
+bool WebView2Backend::ResolveEvhFilePath(const wchar_t* uri, std::filesystem::path& outPath)
 {
-	*outResponse = nullptr;
-
 	// Strip the scheme+authority: "evh://<host>/<path>".
 	const std::wstring full = uri;
 	const size_t p = full.find(L"//");
@@ -285,6 +281,25 @@ bool WebView2Backend::BuildForcedHtmlResponse(
 	if (foldLower.empty() || fileLower.rfind(foldLower, 0) != 0)
 		return false;
 
+	outPath = filePath;
+	return true;
+}
+
+// Map an evh://<host>/<escapedRel> URI to <folder>/<rel>, read the file, and
+// build a WebResourceResponse whose Content-Type is text/html for .xml/.xhtml
+// (so forced documents render as HTML). Returns false if the host is unmapped
+// or the file is unreadable.
+bool WebView2Backend::BuildForcedHtmlResponse(
+	const wchar_t* uri,
+	ICoreWebView2Environment* environment,
+	ICoreWebView2WebResourceResponse** outResponse)
+{
+	*outResponse = nullptr;
+
+	std::filesystem::path filePath;
+	if (!ResolveEvhFilePath(uri, filePath))
+		return false;
+
 	// Read the file into memory and wrap it in a stream for the response.
 	std::ifstream f(filePath, std::ios::binary);
 	if (!f)
@@ -304,6 +319,60 @@ bool WebView2Backend::BuildForcedHtmlResponse(
 	const std::wstring headers = L"Content-Type: " + MimeForPath(filePath) + L"\r\n";
 	environment->CreateWebResourceResponse(stream.get(), 200, L"OK", headers.c_str(), outResponse);
 	return true;
+}
+//------------------------------------------------------------------------
+namespace
+{
+// Base64 without line breaks (atob-compatible) for the host-read reply.
+std::wstring ToBase64NoWrap(const std::vector<uint8_t>& bytes)
+{
+	if (bytes.empty())
+		return L"";
+	DWORD strSize = 0;
+	if (!CryptBinaryToStringW(bytes.data(), static_cast<DWORD>(bytes.size()),
+		CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, nullptr, &strSize))
+		return L"";
+	std::wstring out(strSize, L'\0');
+	if (!CryptBinaryToStringW(bytes.data(), static_cast<DWORD>(bytes.size()),
+		CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF, &out[0], &strSize))
+		return L"";
+	out.resize(wcslen(out.c_str()));
+	return out;
+}
+} // namespace
+//------------------------------------------------------------------------
+// Issue #86 (Option B): serve a page-requested host-side read
+// (CMD_READFILE|<id>|<url>) for in-viewer cross-file navigation on
+// network shares. Replies with window.__evHostReadDone(<id>, '<base64>')
+// or (<id>, null) when the file cannot be served.
+void WebView2Backend::ServeHostFileRead(const std::wstring& reqId, const std::wstring& url)
+{
+	// reqId is echoed raw into JS: accept digits only (the loaders send a counter).
+	if (reqId.empty() || reqId.find_first_not_of(L"0123456789") != std::wstring::npos)
+		return;
+	auto reply = [&](const std::wstring& payload)
+	{
+		mWebView->ExecuteScript(std::format(L"window.__evHostReadDone({0},{1})", reqId, payload).c_str(), nullptr);
+	};
+
+	bool ok = false;
+	std::vector<uint8_t> bytes;
+	std::filesystem::path filePath;
+	if (ResolveEvhFilePath(url.c_str(), filePath))
+	{
+		std::ifstream f(filePath, std::ios::binary);
+		if (f)
+		{
+			bytes.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+			ok = true;
+		}
+	}
+	if (!ok)
+	{
+		reply(L"null");
+		return;
+	}
+	reply(L"\"" + ToBase64NoWrap(bytes) + L"\"");
 }
 //------------------------------------------------------------------------
 void WebView2Backend::Close()
