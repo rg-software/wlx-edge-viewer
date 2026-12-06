@@ -89,6 +89,10 @@ struct ListDefaultParamStruct
 std::string to_utf8(const std::wstring& in);
 std::wstring to_utf16(const std::string& in);
 int to_int(const std::string& in);
+// Replace every occurrence of `from` with `to` (case-sensitive). Used to
+// rewrite loader-template hosts (http://local.example -> evh://local.example)
+// for network paths on Windows (issues #77, #86, #92).
+std::wstring ReplaceAll(const std::wstring& in, const std::wstring& from, const std::wstring& to);
 mINI::INIStructure& GlobalSettings();
 // Configuration source resolution (see the plugin-config spec): the user's
 // edgeviewer.ini when it yields a usable configuration, otherwise the

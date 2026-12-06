@@ -45,6 +45,18 @@ void DirProcessor::OpenIn(IWebView& webView) const
 		{L"__BODY__", genBody(mPath)}
 	});
 
+	// Issue #92: folders on a network share (UNC, Windows) cannot be served
+	// through the http://local.example virtual host (WebView2 cannot map
+	// UNC folders, so thumbnails resolve to ERR_NAME_NOT_RESOLVED).
+	// Rewrite the loader's local.example references to the host-side evh://
+	// scheme, whose WebResourceRequested handler reads every file in the
+	// plugin process — the same rewrite BaseFileProcessor applies to text
+	// loaders. Linux needs no rewrite (ev:// serves all files host-side).
+#ifdef _WIN32
+	if (IsNetworkPath(mPath))
+		wloader = ReplaceAll(wloader, L"http://local.example", L"evh://local.example");
+#endif
+
 	webView.NavigateToString(wloader.c_str());
 }
 //------------------------------------------------------------------------

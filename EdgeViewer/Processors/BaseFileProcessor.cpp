@@ -8,38 +8,6 @@
 #include <filesystem>
 
 //------------------------------------------------------------------------
-#ifdef _WIN32
-namespace
-{
-// Replace every occurrence of `from` with `to` (case-sensitive; the loader
-// templates always spell the host lower-case). Only the Windows UNC path
-// needs it; Linux rewrites http:// -> ev:// in the web engine itself.
-std::wstring ReplaceAll(const std::wstring& in, const std::wstring& from, const std::wstring& to)
-{
-	if (from.empty())
-		return in;
-	std::wstring out;
-	out.reserve(in.size());
-	size_t pos = 0;
-	for (;;)
-	{
-		const size_t hit = in.find(from, pos);
-		if (hit == std::wstring::npos)
-		{
-			out.append(in, pos, std::wstring::npos);
-			break;
-		}
-		out.append(in, pos, hit - pos);
-		out.append(to);
-		pos = hit + from.size();
-	}
-	return out;
-}
-}
-#endif
-//------------------------------------------------------------------------
-
-//------------------------------------------------------------------------
 bool BaseFileProcessor::InitPath(const std::filesystem::path& path)
 {
 	mPath = GetPhysicalPath(path);
