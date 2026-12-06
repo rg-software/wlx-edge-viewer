@@ -38,7 +38,10 @@ std::wstring BuildVirusTotalUrl(const std::wstring& link)
 	static constexpr char kAlphabet[] =
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-	const std::string utf8 = to_utf8(link);
+	// Strip the '#' fragment first (see UrlLauncher_Win.cpp): it is never
+	// sent to the server, so VirusTotal scans the bare resource.
+	const std::wstring target = link.substr(0, link.find(L'#'));
+	const std::string utf8 = to_utf8(target);
 
 	// URL-safe base64 (RFC 4648 §5), no padding.
 	std::string b64;

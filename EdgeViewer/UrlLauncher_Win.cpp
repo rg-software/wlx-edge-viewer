@@ -36,12 +36,17 @@ bool IsScannableWebLink(const std::wstring& link)
 // path — the form the official VirusTotal context-menu extensions use
 // (e.g. https://www.virustotal.com/gui/url/<b64>/detection). The target
 // is encoded as UTF-8 bytes so non-ASCII links survive the round trip.
+// The '#' fragment (if any) is stripped first: it is never sent to the
+// server, so VirusTotal scans the bare resource — without this every
+// same-page anchor (e.g. the TOC links in decoo.mhtml) produces a distinct
+// never-scanned ID ("item not found").
 std::wstring BuildVirusTotalUrl(const std::wstring& link)
 {
 	static constexpr char kAlphabet[] =
 		"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-	const std::string utf8 = to_utf8(link);
+	const std::wstring target = link.substr(0, link.find(L'#'));
+	const std::string utf8 = to_utf8(target);
 
 	// URL-safe base64 (RFC 4648 §5), no padding.
 	std::string b64;
