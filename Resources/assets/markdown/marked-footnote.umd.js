@@ -1,4 +1,3 @@
-/*! marked-footnote v1.4.0 | MIT License | https://github.com/bent10/marked-extensions/tree/main/packages/footnote */
 (function(h,$){typeof exports=="object"&&typeof module<"u"?module.exports=$():typeof define=="function"&&define.amd?define($):(h=typeof globalThis<"u"?globalThis:h||self,h.markedFootnote=$())})(this,function(){"use strict";function h(e,d){const l={type:"footnotes",raw:d,rawItems:[],items:[]};return{name:"footnote",level:"block",childTokens:["content"],tokenizer(i){e.hasFootnotes||(this.lexer.tokens.push(l),e.tokens=this.lexer.tokens,e.hasFootnotes=!0,l.rawItems=[],l.items=[]);const a=/^\[\^([^\]\n]+)\]:(?:[ \t]+|[\n]*?|$)([^\n]*?(?:\n|$)(?:\n*?[ ]{4,}[^\n]*)*)/.exec(i);if(a){const[f,c,s=""]=a;let o=s.split(`
 `).reduce((r,u)=>r+`
 `+u.replace(/^(?:[ ]{4}|[\t])/,""),"");const t=o.trimEnd().split(`
