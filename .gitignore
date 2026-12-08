@@ -18,3 +18,5 @@ opencode.jsonc
 .opencode/
 .agents/
 EdgeViewer/winbuild
+/node_modules
+/package-lock.json
