@@ -217,3 +217,57 @@ bool IsDirectChildOf(const std::filesystem::path& dir, const std::filesystem::pa
 	return fold(parent) == fold(dir);
 }
 //------------------------------------------------------------------------
+namespace
+{
+template <typename Char>
+std::optional<std::filesystem::path> ResolveBelow(const std::filesystem::path& folder,
+                                                  const std::basic_string<Char>& relative)
+{
+	if (folder.empty())
+		return std::nullopt;
+	std::filesystem::path result = folder;
+	std::basic_string<Char> part;
+	auto flush = [&]() -> bool
+	{
+		if (part.size() == 2 && part[0] == Char('.') && part[1] == Char('.'))
+			return false;
+		if (!part.empty() && !(part.size() == 1 && part[0] == Char('.')))
+			result /= std::filesystem::path(part);
+		part.clear();
+		return true;
+	};
+	for (Char c : relative)
+	{
+		if (c == Char(0))
+			return std::nullopt;
+#ifdef _WIN32
+		// drive letters and NTFS streams; a legal file name character elsewhere
+		if (c == Char(':'))
+			return std::nullopt;
+#endif
+		if (c == Char('/') || c == Char('\\'))
+		{
+			if (!flush())
+				return std::nullopt;
+		}
+		else
+			part += c;
+	}
+	if (!flush())
+		return std::nullopt;
+	return result;
+}
+}
+//------------------------------------------------------------------------
+std::optional<std::filesystem::path> ResolveBelowFolder(const std::filesystem::path& folder,
+                                                        const std::wstring& relative)
+{
+	return ResolveBelow(folder, relative);
+}
+//------------------------------------------------------------------------
+std::optional<std::filesystem::path> ResolveBelowFolder(const std::filesystem::path& folder,
+                                                        const std::string& relative)
+{
+	return ResolveBelow(folder, relative);
+}
+//------------------------------------------------------------------------

@@ -65,6 +65,7 @@ private:
 	// file path (same mapping + containment as BuildForcedHtmlResponse)
 	// for a page-requested host-side read (ServeHostFileRead).
 	bool ResolveEvhFilePath(const wchar_t* uri, std::filesystem::path& outPath);
+	static bool IsCrossFileNavigationTarget(const std::filesystem::path& path);
 	// Guard for m_hostFolders (written on OpenIn, read on the
 	// WebResourceRequested callback thread).
 	std::mutex m_hostFoldersMutex;

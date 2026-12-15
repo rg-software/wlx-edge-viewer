@@ -30,11 +30,12 @@ void DirProcessor::OpenIn(IWebView& webView) const
 	const auto& dirIni = GlobalSettings().get("Directory");
 	const auto cssFile = gs_IsDarkMode ? dirIni.get("CSSDark") : dirIni.get("CSS");
 
-	mapDomains(webView, mPath.root_path());
+	const auto root = documentRoot(mPath);
+	mapDomains(webView, root);
 	
 	std::wstring wloader(to_utf16(ReadFile(assetsPath() / L"dirviewer" / L"loader.html")));
 	wloader = replacePlaceholders(wloader, {
-		{L"__BASE_URL__", urlPathW(mPath.relative_path())},
+		{L"__BASE_URL__", rootUrlPathW(mPath, root)},
 		{L"__BASE_PATH__", mPath.wstring()},
 		{L"__CSS_NAME__", to_utf16(cssFile)},
 		{L"__FIT_TO_SCREEN__", to_utf16(dirIni.get("FitToScreen"))},

@@ -375,7 +375,14 @@ public:
 		std::string rel = url.path().toStdString();
 		if (!rel.empty() && rel[0] == '/')
 			rel.erase(0, 1);
-		std::filesystem::path file = folder / rel;
+		// Containment: no ".." or other form may leave the mapped folder.
+		const auto resolved = ResolveBelowFolder(folder, rel);
+		if (!resolved)
+		{
+			job->fail(QWebEngineUrlRequestJob::UrlNotFound);
+			return;
+		}
+		std::filesystem::path file = *resolved;
 
 		QFile f(QString::fromStdString(file.string()));
 		if (!f.open(QIODevice::ReadOnly))

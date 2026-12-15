@@ -40,7 +40,7 @@ void UrlProcessor::OpenIn(IWebView& webView) const
 			}
 			else
 			{
-				mapDomains(webView, mPath.root_path());
+				mapDomains(webView, documentRoot(mPath.parent_path()));
 				webView.Navigate(to_utf16(url).c_str());
 			}
 

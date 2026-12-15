@@ -196,3 +196,42 @@ TEST_CASE("Shell menu paths must be direct children of the viewed folder", "[t6]
 	REQUIRE_FALSE(IsDirectChildOf("", "/home/u/Photos/a.jpg"));
 #endif
 }
+
+//------------------------------------------------------------------------
+// ResolveBelowFolder: the containment check behind the evh:// (Windows)
+// and ev:// (Linux) file serving and the host-side CMD_READFILE read.
+
+TEST_CASE("ResolveBelowFolder keeps requests inside the served folder", "[t6][containment]")
+{
+	const std::filesystem::path folder = std::filesystem::path(L"docs");
+	SECTION("plain relative paths") {
+		REQUIRE(ResolveBelowFolder(folder, L"a.md") == folder / L"a.md");
+		REQUIRE(ResolveBelowFolder(folder, L"img/x.png") == folder / L"img" / L"x.png");
+		REQUIRE(ResolveBelowFolder(folder, L"img\\x.png") == folder / L"img" / L"x.png");
+		REQUIRE(ResolveBelowFolder(folder, L"./a.md") == folder / L"a.md");
+	}
+	SECTION("parent segments are refused") {
+		REQUIRE_FALSE(ResolveBelowFolder(folder, L".."));
+		REQUIRE_FALSE(ResolveBelowFolder(folder, L"../secret.txt"));
+		REQUIRE_FALSE(ResolveBelowFolder(folder, L"img/../../secret.txt"));
+		REQUIRE_FALSE(ResolveBelowFolder(folder, L"..\\..\\Windows\\win.ini"));
+	}
+	SECTION("absolute, drive, stream and UNC forms stay below the folder or fail") {
+		REQUIRE(ResolveBelowFolder(folder, L"/etc/passwd") == folder / L"etc" / L"passwd");
+		REQUIRE(ResolveBelowFolder(folder, L"//host/share/x") == folder / L"host" / L"share" / L"x");
+#ifdef _WIN32
+		REQUIRE_FALSE(ResolveBelowFolder(folder, L"C:/Windows/win.ini"));
+		REQUIRE_FALSE(ResolveBelowFolder(folder, L"a.md:Zone.Identifier"));
+#endif
+	}
+	SECTION("no folder, no file") {
+		REQUIRE_FALSE(ResolveBelowFolder(std::filesystem::path(), L"a.md"));
+	}
+	SECTION("narrow (UTF-8) paths follow the same rules") {
+		REQUIRE(ResolveBelowFolder(folder, std::string("img/x.png")) == folder / L"img" / L"x.png");
+		REQUIRE_FALSE(ResolveBelowFolder(folder, std::string("img/../../x")));
+#ifdef _WIN32
+		REQUIRE_FALSE(ResolveBelowFolder(folder, std::string("C:x")));
+#endif
+	}
+}

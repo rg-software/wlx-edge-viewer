@@ -67,3 +67,20 @@ bool IsCharsetLabel(std::wstring_view tag);
 // "..", no other folder, compared case-insensitively on Windows).
 bool IsDirectChildOf(const std::filesystem::path& dir, const std::filesystem::path& candidate);
 //------------------------------------------------------------------------
+
+#include <filesystem>
+#include <optional>
+
+//------------------------------------------------------------------------
+// Joins a decoded, page-supplied relative path to a served folder. Fails
+// (nullopt) for anything that could leave the folder or name something
+// other than a file below it: a ".." segment, an absolute path, a drive
+// or UNC prefix, or (on Windows) a ':' (drive letters, NTFS streams).
+// Engines already remove dot segments from URLs, so legitimate requests
+// never contain "..".
+std::optional<std::filesystem::path> ResolveBelowFolder(const std::filesystem::path& folder,
+                                                        const std::wstring& relative);
+// The same for a narrow (on Linux: UTF-8, used byte for byte) path.
+std::optional<std::filesystem::path> ResolveBelowFolder(const std::filesystem::path& folder,
+                                                        const std::string& relative);
+//------------------------------------------------------------------------

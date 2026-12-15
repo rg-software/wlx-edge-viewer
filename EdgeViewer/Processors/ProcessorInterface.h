@@ -33,6 +33,16 @@ protected:
 	std::string urlPath(const std::filesystem::path& path) const;
 	std::wstring urlPathW(const std::filesystem::path& path) const;
 	void mapDomains(IWebView& webView, const std::filesystem::path& rootPath) const;
+	// The folder served as http://local.example/ for a document in `folder`
+	// ([WebView] DocumentRoot): the folder itself by default, so a page can
+	// reach its own folder and below but nothing else on the disk; with
+	// DocumentRoot=drive the root of its drive (the behaviour before the
+	// setting existed, for documents that link into parent folders).
+	std::filesystem::path documentRoot(const std::filesystem::path& folder) const;
+	// URL path of `path` below `root` for the local.example host; "." for
+	// the root itself, so "http://local.example/<it>/" stays a valid base.
+	std::wstring rootUrlPathW(const std::filesystem::path& path, const std::filesystem::path& root) const;
+	std::string rootUrlPath(const std::filesystem::path& path, const std::filesystem::path& root) const;
 	std::filesystem::path assetsPath() const;
 };
 //------------------------------------------------------------------------
