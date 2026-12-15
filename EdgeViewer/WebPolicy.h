@@ -114,3 +114,20 @@ std::wstring JsStringLiteral(std::wstring_view text);
 // not affected.
 std::wstring OfflineBrowserArguments();
 //------------------------------------------------------------------------
+
+#include <string>
+
+//------------------------------------------------------------------------
+// Internet shortcuts (.url). The target comes from a file that may have
+// been downloaded, and the viewer opens it as soon as the file is
+// selected, so only two kinds are followed:
+//   - file: URLs naming a local absolute path (returned decoded, UTF-8);
+//     file://host/... and file:////host/... are refused, because opening
+//     a UNC path makes Windows connect to that host (SMB/WebDAV) and
+//     send the user's NTLM credentials;
+//   - http: and https: URLs, navigated as before (OfflineMode applies).
+// Everything else (javascript:, other protocol handlers, bare paths) is
+// refused.
+enum class ShortcutTarget { LocalFile, Web, Refused };
+ShortcutTarget ClassifyShortcutUrl(const std::string& url, std::string& localPath);
+//------------------------------------------------------------------------

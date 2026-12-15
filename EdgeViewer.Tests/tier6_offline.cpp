@@ -265,3 +265,36 @@ TEST_CASE("Offline browser arguments cover DNS, proxies and WebRTC", "[t6]")
 	REQUIRE(args.find(L"<-loopback>") != std::wstring::npos);
 	REQUIRE(args.find(L"disable_non_proxied_udp") != std::wstring::npos);
 }
+
+//------------------------------------------------------------------------
+// .url shortcut targets: only local files and web pages are followed.
+
+TEST_CASE("Shortcut targets: web pages are followed, other schemes refused", "[t6][url]")
+{
+	std::string path;
+	REQUIRE(ClassifyShortcutUrl("https://example.com/a", path) == ShortcutTarget::Web);
+	REQUIRE(ClassifyShortcutUrl("HTTP://example.com/", path) == ShortcutTarget::Web);
+	REQUIRE(ClassifyShortcutUrl("javascript:alert(1)", path) == ShortcutTarget::Refused);
+	REQUIRE(ClassifyShortcutUrl("ms-settings:", path) == ShortcutTarget::Refused);
+	REQUIRE(ClassifyShortcutUrl("http:x", path) == ShortcutTarget::Refused);
+	REQUIRE(ClassifyShortcutUrl("\\\\host\\share\\x", path) == ShortcutTarget::Refused);
+	REQUIRE(ClassifyShortcutUrl("", path) == ShortcutTarget::Refused);
+}
+
+TEST_CASE("Shortcut targets: file URLs must name a local path", "[t6][url]")
+{
+	std::string path;
+	REQUIRE(ClassifyShortcutUrl("file://host/share/x.html", path) == ShortcutTarget::Refused);
+	REQUIRE(ClassifyShortcutUrl("file:////host/share/x.html", path) == ShortcutTarget::Refused);
+	REQUIRE(ClassifyShortcutUrl("file://///host/share/x.html", path) == ShortcutTarget::Refused);
+	REQUIRE(ClassifyShortcutUrl("file:///%2F%2Fhost/share", path) == ShortcutTarget::Refused);
+	REQUIRE(ClassifyShortcutUrl("file:///x%2", path) == ShortcutTarget::Refused);
+#ifdef _WIN32
+	REQUIRE(ClassifyShortcutUrl("file:///C:/Docs/a%20b.html", path) == ShortcutTarget::LocalFile);
+	REQUIRE(path == "C:\\Docs\\a b.html");
+	REQUIRE(ClassifyShortcutUrl("file:///home/x", path) == ShortcutTarget::Refused);
+#else
+	REQUIRE(ClassifyShortcutUrl("file:///home/u/a%20b.html#top", path) == ShortcutTarget::LocalFile);
+	REQUIRE(path == "/home/u/a b.html");
+#endif
+}

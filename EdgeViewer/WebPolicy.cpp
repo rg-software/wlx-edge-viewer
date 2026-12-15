@@ -1,5 +1,6 @@
 #include "WebPolicy.h"
 
+#include <cctype>
 #include <string_view>
 
 //------------------------------------------------------------------------
@@ -320,5 +321,71 @@ std::wstring OfflineBrowserArguments()
 	       L" --proxy-server=\"127.0.0.1:9\" --proxy-bypass-list=\"<-loopback>\""
 	       L" --force-webrtc-ip-handling-policy=disable_non_proxied_udp"
 	       L" --webrtc-ip-handling-policy=disable_non_proxied_udp";
+}
+//------------------------------------------------------------------------
+ShortcutTarget ClassifyShortcutUrl(const std::string& url, std::string& localPath)
+{
+	localPath.clear();
+	const auto colon = url.find(':');
+	if (colon == std::string::npos)
+		return ShortcutTarget::Refused;
+	const std::string scheme = asciiLower(url.substr(0, colon));
+	if (scheme == "http" || scheme == "https")
+		return url.compare(colon, 3, "://") == 0 ? ShortcutTarget::Web : ShortcutTarget::Refused;
+	if (scheme != "file")
+		return ShortcutTarget::Refused;
+
+	// file:///C:/x, file:/C:/x, file:///home/x; anything with an authority
+	// (file://host/x) or an empty one followed by a share (file:////host/x)
+	// is a network path.
+	std::string rest = url.substr(colon + 1);
+	if (rest.starts_with("///"))
+		rest.erase(0, 2);           // keep one '/'
+	else if (rest.starts_with("//"))
+		return ShortcutTarget::Refused;
+	if (rest.starts_with("//"))
+		return ShortcutTarget::Refused;
+
+	std::string decoded;
+	for (size_t i = 0; i < rest.size(); ++i)
+	{
+		char c = rest[i];
+		if (c == '%')
+		{
+			auto hex = [](char h) -> int
+			{
+				if (h >= '0' && h <= '9') return h - '0';
+				if (h >= 'a' && h <= 'f') return h - 'a' + 10;
+				if (h >= 'A' && h <= 'F') return h - 'A' + 10;
+				return -1;
+			};
+			if (i + 2 >= rest.size() || hex(rest[i + 1]) < 0 || hex(rest[i + 2]) < 0)
+				return ShortcutTarget::Refused;
+			c = static_cast<char>(hex(rest[i + 1]) * 16 + hex(rest[i + 2]));
+			i += 2;
+		}
+		if (c == '\0')
+			return ShortcutTarget::Refused;
+		decoded += c;
+	}
+	if (decoded.find('?') != std::string::npos || decoded.find('#') != std::string::npos)
+		decoded = decoded.substr(0, decoded.find_first_of("?#"));
+
+#ifdef _WIN32
+	// "/C:/x" -> "C:\x"; nothing else is a local absolute path.
+	if (decoded.size() >= 4 && decoded[0] == '/' && std::isalpha(static_cast<unsigned char>(decoded[1])) &&
+	    decoded[2] == ':' && (decoded[3] == '/' || decoded[3] == '\\'))
+		decoded.erase(0, 1);
+	else
+		return ShortcutTarget::Refused;
+	for (auto& c : decoded)
+		if (c == '/')
+			c = '\\';
+#else
+	if (decoded.empty() || decoded[0] != '/' || decoded.starts_with("//"))
+		return ShortcutTarget::Refused;
+#endif
+	localPath = decoded;
+	return ShortcutTarget::LocalFile;
 }
 //------------------------------------------------------------------------

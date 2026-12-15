@@ -1,6 +1,7 @@
 #include "UrlProcessor.h"
 #include "../Globals.h"
 #include "ProcessorRegistry.h"
+#include "../WebPolicy.h"
 #include <regex>
 #include <filesystem>
 //------------------------------------------------------------------------
@@ -14,6 +15,28 @@ bool UrlProcessor::InitPath(const std::filesystem::path& path)
 	if (!std::filesystem::is_regular_file(mPath))
 		return false;
 	return isType(path.extension(), "URL");
+}
+//------------------------------------------------------------------------
+// Shown instead of a shortcut target that is not followed; the target is
+// displayed as text only.
+std::wstring UrlProcessor::refusedPage(const std::string& url)
+{
+	std::wstring text;
+	for (wchar_t c : to_utf16(url))
+	{
+		switch (c)
+		{
+		case L'&': text += L"&amp;"; break;
+		case L'<': text += L"&lt;"; break;
+		case L'>': text += L"&gt;"; break;
+		case L'"': text += L"&quot;"; break;
+		default: text += c;
+		}
+	}
+	return L"<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head>"
+	       L"<body style=\"font-family:sans-serif\"><p>This internet shortcut points to</p>"
+	       L"<pre style=\"white-space:pre-wrap\">" + text + L"</pre>"
+	       L"<p>Only web pages (http, https) and local files are opened in the viewer.</p></body></html>";
 }
 //------------------------------------------------------------------------
 void UrlProcessor::OpenIn(IWebView& webView) const
@@ -33,15 +56,22 @@ void UrlProcessor::OpenIn(IWebView& webView) const
 			while (!url.empty() && url.back() == '\r')
 				url.pop_back();
 
-			// open local files using HtmlProcessor
-			if (url.starts_with("file:///"))
+			// The target comes from a possibly downloaded file and is opened
+			// on selection: follow local files and web pages only
+			// (ClassifyShortcutUrl), never a network path or another scheme.
+			std::string localPath;
+			switch (ClassifyShortcutUrl(url, localPath))
 			{
-				gsProcRegistry().LoadAndOpen(url.substr(8), webView);
-			}
-			else
-			{
+			case ShortcutTarget::LocalFile:
+				gsProcRegistry().LoadAndOpen(std::filesystem::path(to_utf16(localPath)), webView);
+				break;
+			case ShortcutTarget::Web:
 				mapDomains(webView, documentRoot(mPath.parent_path()));
 				webView.Navigate(to_utf16(url).c_str());
+				break;
+			case ShortcutTarget::Refused:
+				webView.NavigateToString(refusedPage(url));
+				break;
 			}
 
 			return;
