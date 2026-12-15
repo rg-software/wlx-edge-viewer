@@ -264,7 +264,7 @@ std::string ZoneIdentifierInternet()
 bool MarkAsFromInternet(const fs::path& path)
 {
 #ifdef _WIN32
-	fs::path stream = path;
+	fs::path stream = ForFileApi(path);
 	stream += L":Zone.Identifier";
 	std::ofstream zone(stream, std::ios::binary | std::ios::trunc);
 	if (!zone)
@@ -291,7 +291,7 @@ std::optional<fs::path> SaveAttachmentToFolder(const std::wstring& folder, const
 	for (int n = 2;; ++n)
 	{
 		std::error_code ec;
-		if (!fs::exists(target, ec) && !ec)
+		if (!fs::exists(ForFileApi(target), ec) && !ec)
 			break;
 		if (ec || n > 999)
 			return std::nullopt;
@@ -300,7 +300,7 @@ std::optional<fs::path> SaveAttachmentToFolder(const std::wstring& folder, const
 	}
 
 	{
-		std::ofstream out(target, std::ios::binary | std::ios::trunc);
+		std::ofstream out(ForFileApi(target), std::ios::binary | std::ios::trunc);
 		if (!out)
 			return std::nullopt;
 		out.write(reinterpret_cast<const char*>(bytes.data()),
