@@ -20,6 +20,8 @@ class DirProcessor : public ProcessorInterface
 public:
 	virtual bool InitPath(const std::filesystem::path& path);
 	virtual void OpenIn(IWebView& webView) const;
+	// Right-clicking a thumbnail opens the shell menu of that entry.
+	unsigned hostCommands() const override { return HostCommand::ShellMenu; }
 
 	std::filesystem::path stripTwodots(const std::filesystem::path& path) const;
 	std::wregex extensionsToMaskRegex(const std::string& exts) const;

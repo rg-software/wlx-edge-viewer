@@ -129,5 +129,15 @@ public:
 	// re-decode host-side (no page can post this) and MHT re-decode failure
 	// is inherently page-side, so only the page-driven backends need it.
 	virtual void OnEncodingApplyFailed() {}
+	// Privileged JS->host commands the current view may use (a mask of
+	// HostCommand bits, WebPolicy.h). ProcessorRegistry sets it from the
+	// opening processor before every OpenIn, so a view never inherits the
+	// grants of the previous file. The bridge checks it with
+	// IsHostCommandAllowed. Default: no grants.
+	virtual void SetHostCommands(unsigned granted) { m_hostCommands = granted; }
+	virtual unsigned GetHostCommands() const { return m_hostCommands; }
+
+private:
+	unsigned m_hostCommands = 0;
 };
 //------------------------------------------------------------------------

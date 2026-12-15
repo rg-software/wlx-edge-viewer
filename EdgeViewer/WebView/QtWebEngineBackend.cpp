@@ -289,15 +289,21 @@ public:
 						throw std::runtime_error("no container");
 
 					// Parse "CMD_ZOOM|<scale>" or "CMD_SAVE|<name>|<url-safe-base64>"
+					// Any page can load an ev://_cmd URL: privileged commands
+					// need the view's grant (IsHostCommandGranted, WebPolicy.h).
 					const auto bar = message.find('|');
-					if (bar != std::string::npos)
+					unsigned granted = HostCommand::None;
+					if (auto it = gs_Views.find(static_cast<void*>(info.container)); it != gs_Views.end())
+						granted = it->second->GetHostCommands();
+					if (bar != std::string::npos &&
+					    IsHostCommandGranted(to_utf16(message.substr(0, bar)), granted))
 					{
 						const std::string cmd = message.substr(0, bar);
 						if (cmd == "CMD_ZOOM")
 						{
-							const std::string arg = message.substr(bar + 1);
-							const double scale = std::stod(arg);
-							info.page->setZoomFactor(scale);
+							const auto scale = ParseBridgeDouble(to_utf16(message.substr(bar + 1)));
+							if (scale && *scale > 0.0)
+								info.page->setZoomFactor(*scale);
 						}
 						else if (cmd == "CMD_SAVE")
 						{
@@ -309,6 +315,8 @@ public:
 							// suggests a code page; the host applies it if
 							// allowed (never overrides a user's manual pick).
 							const std::string arg = message.substr(bar + 1);
+							if (!IsCharsetLabel(to_utf16(arg)))
+								throw std::runtime_error("bad charset label");
 							if (auto it = gs_Views.find(static_cast<void*>(info.container)); it != gs_Views.end())
 								it->second->ApplyAutoDetectedEncoding(to_utf16(arg));
 						}
@@ -319,6 +327,8 @@ public:
 							// the tag so the Encoding submenu shows
 							// "Auto: <codepage>" without re-rendering.
 							const std::string arg = message.substr(bar + 1);
+							if (!IsCharsetLabel(to_utf16(arg)))
+								throw std::runtime_error("bad charset label");
 							if (auto it = gs_Views.find(static_cast<void*>(info.container)); it != gs_Views.end())
 								it->second->ReportAutoDetectedEncoding(to_utf16(arg));
 						}

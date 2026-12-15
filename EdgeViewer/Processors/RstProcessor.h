@@ -5,6 +5,9 @@
 //------------------------------------------------------------------------
 class RstProcessor : public BaseFileProcessor
 {
+public:
+	// In-viewer cross-file navigation reads linked files through the host.
+	unsigned hostCommands() const override { return HostCommand::ReadFile; }
 private:
 	const std::wstring& cssSection() const override
 	{

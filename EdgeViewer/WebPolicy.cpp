@@ -1,5 +1,7 @@
 #include "WebPolicy.h"
 
+#include <string_view>
+
 //------------------------------------------------------------------------
 // Local = never leaves the machine:
 //   - about:/data:/blob:  engine-internal pages and inline payloads
@@ -77,5 +79,141 @@ bool IsLocalUri(const std::wstring& uri)
 	for (wchar_t c : uri)
 		narrow.push_back(static_cast<char>(c));
 	return IsLocalUri(narrow);
+}
+//------------------------------------------------------------------------
+std::optional<unsigned> RequiredHostGrant(std::wstring_view command)
+{
+	if (command == L"CMD_KEY" || command == L"CMD_TAB" || command == L"CMD_ZOOM" ||
+	    command == L"CMD_AUTO_ENCODING" || command == L"CMD_AUTO_ENCODING_REPORT" ||
+	    command == L"CMD_ENCODING_APPLY_FAILED")
+		return HostCommand::None;
+	if (command == L"CMD_READFILE")
+		return HostCommand::ReadFile;
+	if (command == L"CMD_MENU")
+		return HostCommand::ShellMenu;
+	if (command == L"CMD_SAVE")
+		return HostCommand::SaveAttachment;
+	return std::nullopt;
+}
+//------------------------------------------------------------------------
+bool IsLoaderDocumentUri(std::wstring_view sourceUri)
+{
+	std::string lower;
+	lower.reserve(sourceUri.size());
+	for (wchar_t c : sourceUri)
+	{
+		if (c > 0x7F)
+			return false;
+		lower.push_back(static_cast<char>(c >= L'A' && c <= L'Z' ? c - L'A' + L'a' : c));
+	}
+	if (lower == "about:blank" || lower.starts_with("data:"))
+		return true;
+	// http(s)://lister.example/<temp loader>; the host must match exactly
+	for (const std::string_view prefix : { "http://lister.example/", "https://lister.example/" })
+		if (lower.starts_with(prefix))
+			return true;
+	return false;
+}
+//------------------------------------------------------------------------
+bool IsHostCommandGranted(std::wstring_view command, unsigned granted)
+{
+	const auto need = RequiredHostGrant(command);
+	return need && (granted & *need) == *need;
+}
+//------------------------------------------------------------------------
+bool IsHostCommandAllowed(std::wstring_view command, std::wstring_view sourceUri, unsigned granted)
+{
+	const auto need = RequiredHostGrant(command);
+	if (!need)
+		return false;
+	if (*need == HostCommand::None)
+		return true;
+	return (granted & *need) == *need && IsLoaderDocumentUri(sourceUri);
+}
+//------------------------------------------------------------------------
+std::optional<int> ParseBridgeInt(std::wstring_view text)
+{
+	if (text.empty() || text.size() > 9)
+		return std::nullopt;
+	int value = 0;
+	for (wchar_t c : text)
+	{
+		if (c < L'0' || c > L'9')
+			return std::nullopt;
+		value = value * 10 + (c - L'0');
+	}
+	return value;
+}
+//------------------------------------------------------------------------
+std::optional<double> ParseBridgeDouble(std::wstring_view text)
+{
+	// [digits][.digits], at least one digit; no sign, exponent or locale.
+	if (text.empty() || text.size() > 32)
+		return std::nullopt;
+	double value = 0.0, scale = 1.0;
+	bool dot = false, digit = false;
+	for (wchar_t c : text)
+	{
+		if (c == L'.' && !dot)
+		{
+			dot = true;
+			continue;
+		}
+		if (c < L'0' || c > L'9')
+			return std::nullopt;
+		digit = true;
+		if (dot)
+		{
+			scale /= 10.0;
+			value += (c - L'0') * scale;
+		}
+		else
+			value = value * 10.0 + (c - L'0');
+	}
+	if (!digit)
+		return std::nullopt;
+	return value;
+}
+//------------------------------------------------------------------------
+bool IsCharsetLabel(std::wstring_view tag)
+{
+	if (tag.empty() || tag.size() > 40)
+		return false;
+	for (wchar_t c : tag)
+	{
+		const bool ok = (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z') || (c >= L'0' && c <= L'9') ||
+			c == L'-' || c == L'_' || c == L'.' || c == L':';
+		if (!ok)
+			return false;
+	}
+	return true;
+}
+//------------------------------------------------------------------------
+bool IsDirectChildOf(const std::filesystem::path& dir, const std::filesystem::path& candidate)
+{
+	for (const auto& part : candidate)
+		if (part == L"." || part == L"..")
+			return false;
+	const auto name = candidate.filename();
+	const auto parent = candidate.parent_path();
+	if (dir.empty() || name.empty() || parent.empty())
+		return false;
+	auto fold = [](const std::filesystem::path& p)
+	{
+		std::wstring s = p.wstring();
+		for (auto& c : s)
+		{
+#ifdef _WIN32
+			if (c == L'/')
+				c = L'\\';
+			if (c >= L'A' && c <= L'Z')
+				c = static_cast<wchar_t>(c - L'A' + L'a');
+#endif
+		}
+		while (s.size() > 1 && (s.back() == L'\\' || s.back() == L'/'))
+			s.pop_back();
+		return s;
+	};
+	return fold(parent) == fold(dir);
 }
 //------------------------------------------------------------------------

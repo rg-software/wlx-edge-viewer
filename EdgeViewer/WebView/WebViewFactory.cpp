@@ -362,8 +362,15 @@ void ForwardTabToParent(HWND hWnd)
 	SendInput(2, inputs, sizeof(INPUT));
 }
 
-void ParseAndPostMessage(ICoreWebView2Controller* controller, ICoreWebView2* webview, HWND hWnd, const wil::unique_cotaskmem_string& message)
+void ParseAndPostMessage(ICoreWebView2Controller* controller, ICoreWebView2* webview, HWND hWnd,
+                         const wil::unique_cotaskmem_string& message, const std::wstring& source)
 {
+	// Any document can post here, including the viewed HTML file and
+	// whatever a document injects into a loader page: the message is
+	// untrusted input. Privileged commands need the view's grant and a
+	// loader document as sender (IsHostCommandAllowed, WebPolicy.h).
+	if (message == nullptr)
+		return;
 	std::wstring message_wstr(message.get());
 	std::wregex regex(L"\\|");
 	std::wsregex_token_iterator first{message_wstr.begin(), message_wstr.end(), regex, -1}, last;
@@ -371,11 +378,20 @@ void ParseAndPostMessage(ICoreWebView2Controller* controller, ICoreWebView2* web
 
 	if (tokens.size() > 1)
 	{
+		unsigned granted = HostCommand::None;
+		if (auto it = gs_Views.find(static_cast<void*>(hWnd)); it != gs_Views.end())
+			granted = it->second->GetHostCommands();
+		if (!IsHostCommandAllowed(tokens[0], source, granted))
+			return;
+
 		// NOTE: every message carries a non-empty payload after the '|'.
 		// std::regex_token_iterator does not emit a trailing empty token, so
 		// a bare "CMD_X|" would collapse to one token and be dropped here.
 		if (tokens[0] == L"CMD_KEY")
-			PostMessage(hWnd, WM_WEBVIEW_JS_KEYDOWN, std::stoi(tokens[1]), 0);
+		{
+			if (const auto key = ParseBridgeInt(tokens[1]))
+				PostMessage(hWnd, WM_WEBVIEW_JS_KEYDOWN, *key, 0);
+		}
 		else if (tokens[0] == L"CMD_TAB")
 			// Quick-view Tab bridge (see the document keydown script): the
 			// page already called preventDefault, so in-page navigation is
@@ -384,6 +400,13 @@ void ParseAndPostMessage(ICoreWebView2Controller* controller, ICoreWebView2* web
 			ForwardTabToParent(hWnd);
 		else if (tokens[0] == L"CMD_MENU")
 		{
+			// Only an entry of the folder on display: a page-chosen path
+			// (e.g. \\host\share\x) would make the shell contact that host.
+			std::filesystem::path folder;
+			if (auto it = gs_Views.find(static_cast<void*>(hWnd)); it != gs_Views.end())
+				folder = it->second->GetCurrentFileDirectory();
+			if (!IsDirectChildOf(folder, tokens[1]))
+				return;
 			COPYDATASTRUCT cds{};
 			cds.dwData = CMD_MENU;
 			cds.cbData = (DWORD)((tokens[1].length() + 1) * sizeof(wchar_t));
@@ -391,7 +414,10 @@ void ParseAndPostMessage(ICoreWebView2Controller* controller, ICoreWebView2* web
 			SendMessage(hWnd, WM_COPYDATA, (WPARAM)hWnd, (LPARAM)&cds);
 		}
 		else if (tokens[0] == L"CMD_ZOOM")
-			controller->put_ZoomFactor(std::stod(tokens[1]));
+		{
+			if (const auto zoom = ParseBridgeDouble(tokens[1]); zoom && *zoom > 0.0)
+				controller->put_ZoomFactor(*zoom);
+		}
 		else if (tokens[0] == L"CMD_SAVE")
 			HandleSaveAttachment(webview, hWnd, tokens);
 		else if (tokens[0] == L"CMD_AUTO_ENCODING")
@@ -399,6 +425,8 @@ void ParseAndPostMessage(ICoreWebView2Controller* controller, ICoreWebView2* web
 			// Provisional HTML charset auto-detection: the page suggests a
 			// code page; the host applies it if allowed (never overrides a
 			// user's manual pick). Resolve the backend by this lister's HWND.
+			if (!IsCharsetLabel(tokens[1]))
+				return;
 			if (auto it = gs_Views.find(static_cast<void*>(hWnd)); it != gs_Views.end())
 				it->second->ApplyAutoDetectedEncoding(tokens[1]);
 		}
@@ -407,6 +435,8 @@ void ParseAndPostMessage(ICoreWebView2Controller* controller, ICoreWebView2* web
 			// Engine already decoded with the detected code page (data as-is,
 			// or a genuine declared charset); record the tag so the Encoding
 			// submenu shows "Auto: <codepage>" without re-rendering anything.
+			if (!IsCharsetLabel(tokens[1]))
+				return;
 			if (auto it = gs_Views.find(static_cast<void*>(hWnd)); it != gs_Views.end())
 				it->second->ReportAutoDetectedEncoding(tokens[1]);
 		}
@@ -561,8 +591,12 @@ HRESULT QueueConfigureWebView2(HWND hWnd, const std::wstring& fileToLoad, const 
 								[=](ICoreWebView2* webview, ICoreWebView2WebMessageReceivedEventArgs* args)
 								{
 									wil::unique_cotaskmem_string message;
-									args->TryGetWebMessageAsString(&message);
-									ParseAndPostMessage(controller, webview, hWnd, message);
+									if (FAILED(args->TryGetWebMessageAsString(&message)))
+										return S_OK;
+									wil::unique_cotaskmem_string source;
+									args->get_Source(&source);
+									ParseAndPostMessage(controller, webview, hWnd, message,
+										source ? std::wstring(source.get()) : std::wstring());
 									return S_OK;
 								}).Get(), &token);
 

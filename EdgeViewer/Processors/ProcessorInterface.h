@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../IWebView.h"
+#include "../WebPolicy.h"
 #include <filesystem>
 #include <vector>
 
@@ -19,6 +20,10 @@ public:
 	// re-decode their source bytes, so only they host the native
 	// "Encoding" submenu extension of the engine's right-click menu.
 	virtual bool supportsEncodingOverride() const { return false; }
+	// Privileged JS->host commands this processor's loader page needs
+	// (HostCommand bits, WebPolicy.h). Default: none. A view showing a
+	// document that is not the plugin's own loader must never get any.
+	virtual unsigned hostCommands() const { return 0; }
 
 	using WStrPair = std::pair<std::wstring, std::wstring>;
 	std::wstring replacePlaceholders(const std::wstring& tpl, const std::vector<WStrPair>& pairs) const;

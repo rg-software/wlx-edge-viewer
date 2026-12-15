@@ -58,6 +58,9 @@ void DirProcessor::OpenIn(IWebView& webView) const
 #endif
 
 	webView.NavigateToString(wloader.c_str());
+
+	// The shell menu bridge (CMD_MENU) accepts only entries of this folder.
+	webView.SetCurrentFileDirectory(mPath);
 }
 //------------------------------------------------------------------------
 std::wregex DirProcessor::extensionsToMaskRegex(const std::string& exts) const

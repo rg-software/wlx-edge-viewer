@@ -11,3 +11,59 @@
 bool IsLocalUri(const std::wstring& uri);
 bool IsLocalUri(const std::string& uri);
 //------------------------------------------------------------------------
+
+#include <filesystem>
+#include <optional>
+#include <string_view>
+
+//------------------------------------------------------------------------
+// JS->host bridge policy, shared by both backends.
+//
+// Every document can post messages to the host: the plugin's own loader
+// pages, but also the HTML file being viewed and anything a document
+// injects into a loader page. Commands that reach the file system or the
+// shell are therefore granted per view: the processor that opened the view
+// declares the ones its loader needs (ProcessorInterface::hostCommands),
+// and they are honoured only from a loader document (NavigateToString or
+// the oversized-loader host), never from a document served from the
+// viewed folder. Unknown commands are refused.
+namespace HostCommand
+{
+enum : unsigned
+{
+	None           = 0,
+	ReadFile       = 1u << 0, // CMD_READFILE: Markdown/RST cross-file navigation
+	ShellMenu      = 1u << 1, // CMD_MENU: directory view right-click
+	SaveAttachment = 1u << 2, // CMD_SAVE: EML attachment save
+};
+}
+
+// The grant a command needs: HostCommand::None for the harmless ones
+// (keys, zoom, charset detection), a HostCommand bit for the privileged
+// ones; nullopt for a command the host does not know.
+std::optional<unsigned> RequiredHostGrant(std::wstring_view command);
+
+// A document the plugin generated itself: an embedded string
+// (about:blank, data:) or an oversized loader on lister.example.
+bool IsLoaderDocumentUri(std::wstring_view sourceUri);
+
+// The grant half of the check, for a backend that cannot tell which
+// document sent a message (the Qt Web Engine ev://_cmd bridge).
+bool IsHostCommandGranted(std::wstring_view command, unsigned granted);
+// Grant and sender: what the WebView2 bridge checks.
+bool IsHostCommandAllowed(std::wstring_view command, std::wstring_view sourceUri, unsigned granted);
+
+// Strict number parsing for bridge arguments: the whole text must be the
+// number (no exceptions, unlike std::stoi/std::stod).
+std::optional<int> ParseBridgeInt(std::wstring_view text);
+std::optional<double> ParseBridgeDouble(std::wstring_view text);
+
+// A charset label as the detection glue and the Encoding menu use them:
+// 1-40 characters of [A-Za-z0-9._:-], so a tag is safe to splice into a
+// quoted script argument.
+bool IsCharsetLabel(std::wstring_view tag);
+
+// True when `candidate` names an entry directly inside `dir` (no "." or
+// "..", no other folder, compared case-insensitively on Windows).
+bool IsDirectChildOf(const std::filesystem::path& dir, const std::filesystem::path& candidate);
+//------------------------------------------------------------------------
