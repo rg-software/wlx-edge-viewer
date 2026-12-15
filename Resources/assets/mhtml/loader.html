@@ -1,5 +1,7 @@
 <html>
   <head>
+    <script src="http://assets.example/dompurify/purify.min.js"></script>
+    <script src="http://assets.example/sanitize.js"></script>
     <script src="http://assets.example/mhtml/mhtml2html.min.js"></script>
     <script src="http://assets.example/charset/singlebyte.js"></script>
   </head>
@@ -92,7 +94,8 @@
           ? convertWithForcedCharset(bytes, forcedTag)
           : mhtml2html.convert(toByteString(bytes));
         const e = h.window.document.documentElement;
-        document.getElementById('content').innerHTML = e.innerHTML;
+        // FORCE_BODY keeps the <style> elements of the archived <head>.
+        document.getElementById('content').innerHTML = evSanitize(e.innerHTML, { FORCE_BODY: true });
       };
 
       const notifyError = (msg) => {

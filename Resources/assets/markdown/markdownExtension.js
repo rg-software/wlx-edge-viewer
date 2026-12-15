@@ -183,7 +183,7 @@ function _mdNavigate(href, push) {
   _mdEvFetch(url.href).then(async t => {
     const decoder = new TextDecoder(detect_charset(t));
     const html = marked.parse(decoder.decode(t).replace(/^---\r?\n[\s\S]*?\n---\r?\n?/, ''));
-    document.getElementById('content').innerHTML = html;
+    document.getElementById('content').innerHTML = evSanitize(html);
     window.scrollTo(0, 0);
 
     try { MathJax.typeset(); } catch(err) {}

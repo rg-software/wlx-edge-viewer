@@ -84,3 +84,18 @@ std::optional<std::filesystem::path> ResolveBelowFolder(const std::filesystem::p
 std::optional<std::filesystem::path> ResolveBelowFolder(const std::filesystem::path& folder,
                                                         const std::string& relative);
 //------------------------------------------------------------------------
+
+#include <string>
+#include <string_view>
+
+//------------------------------------------------------------------------
+// Escaping for text the host splices into loader templates. File and
+// folder names come from the disk and can contain any of & < > " ' `
+// (all legal on Linux, most of them on Windows and on SMB shares).
+
+// For HTML text and double- or single-quoted attribute values.
+std::wstring HtmlEscape(std::wstring_view text);
+// A complete double-quoted JavaScript string literal (quotes included)
+// that is also safe inside an inline <script> element.
+std::wstring JsStringLiteral(std::wstring_view text);
+//------------------------------------------------------------------------

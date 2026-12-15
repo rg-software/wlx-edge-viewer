@@ -24,6 +24,8 @@ The plugin is tested under Windows 10/11 (WebView2 runtime required) and Linux d
 | `.url` internet shortcuts | navigates to the target page |
 | Everything else (incl. PDF) | loaded directly by the web engine (Chromium's built-in PDF viewer handles PDF) |
 
+Markdown, AsciiDoc, reStructuredText, MHT and HTML e-mail bodies are rendered to HTML and passed through [DOMPurify](https://github.com/cure53/DOMPurify) before they are shown, so a viewed file cannot run script in the viewer. Pages viewed as HTML files run their own scripts as before.
+
 Configuration files are processed with [mINI](https://github.com/pulzed/mINI).
 
 ## Setup

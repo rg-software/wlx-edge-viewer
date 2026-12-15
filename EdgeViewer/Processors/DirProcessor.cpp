@@ -1,5 +1,6 @@
 #include "DirProcessor.h"
 #include "../Globals.h"
+#include "../WebPolicy.h"
 #include <vector>
 #include <algorithm>
 #include <string>      // For std::wstring
@@ -36,7 +37,7 @@ void DirProcessor::OpenIn(IWebView& webView) const
 	std::wstring wloader(to_utf16(ReadFile(assetsPath() / L"dirviewer" / L"loader.html")));
 	wloader = replacePlaceholders(wloader, {
 		{L"__BASE_URL__", rootUrlPathW(mPath, root)},
-		{L"__BASE_PATH__", mPath.wstring()},
+		{L"__BASE_PATH__", JsStringLiteral(mPath.wstring())},
 		{L"__CSS_NAME__", to_utf16(cssFile)},
 		{L"__FIT_TO_SCREEN__", to_utf16(dirIni.get("FitToScreen"))},
 		{L"__SHOW_NAMES__", to_utf16(dirIni.get("ShowNames"))},
@@ -106,6 +107,9 @@ std::wstring DirProcessor::genBody(const std::filesystem::path& path) const
 	for (auto const& dir_entry : entries)
 	{
 		auto fname = dir_entry.path().filename().wstring();
+		// Names are data: escaped for attributes, percent-encoded in URLs.
+		const auto nameAttr = HtmlEscape(fname);
+		const auto nameUrl = HtmlEscape(urlPathW(dir_entry.path().filename()));
 		
 		// skip . and ..
 		if (fname == L"." || fname == L"..")
@@ -118,17 +122,17 @@ std::wstring DirProcessor::genBody(const std::filesystem::path& path) const
 			std::wstring curThumb = folderThumb;
 #endif
 			ss << std::format(L"<div class=\"directory-viewer\" data-name=\"{0}\">" 
-							  L"<img class=\"thumbnail\" src=\"{1}\" alt=\"{0}\"></div>", fname, curThumb).c_str();
+							  L"<img class=\"thumbnail\" src=\"{1}\" alt=\"{0}\"></div>", nameAttr, HtmlEscape(curThumb)).c_str();
 		}
 		else if (dir_entry.is_regular_file() && std::regex_match(fname, imageExtRe))
 		{
-			ss << std::format(L"<a href=\"{0}\" class=\"thumbnail-viewer\">"
-							  L"<img class=\"thumbnail\" src=\"{0}\" alt=\"{0}\" data-name=\"{0}\"></a>", fname).c_str();
+			ss << std::format(L"<a href=\"{1}\" class=\"thumbnail-viewer\">"
+							  L"<img class=\"thumbnail\" src=\"{1}\" alt=\"{0}\" data-name=\"{0}\"></a>", nameAttr, nameUrl).c_str();
 		}
 		else if (dir_entry.is_regular_file() && std::regex_match(fname, otherExtRe))
 		{
 			ss << std::format(L"<div class=\"file-viewer\" data-name=\"{0}\">"
-				L"<img class=\"thumbnail\" src=\"{1}\" alt=\"{0}\"></div>", fname, fileThumb).c_str();
+				L"<img class=\"thumbnail\" src=\"{1}\" alt=\"{0}\"></div>", nameAttr, fileThumb).c_str();
 		}
 	}
 	

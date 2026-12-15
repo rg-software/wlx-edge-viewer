@@ -235,3 +235,24 @@ TEST_CASE("ResolveBelowFolder keeps requests inside the served folder", "[t6][co
 #endif
 	}
 }
+
+//------------------------------------------------------------------------
+// Escaping of disk names spliced into the folder-view loader.
+
+TEST_CASE("HtmlEscape neutralises markup in file names", "[t6][escape]")
+{
+	REQUIRE(HtmlEscape(L"plain.jpg") == L"plain.jpg");
+	REQUIRE(HtmlEscape(L"a\"><img src=x onerror=alert(1)>.jpg") ==
+	        L"a&quot;&gt;&lt;img src=x onerror=alert(1)&gt;.jpg");
+	REQUIRE(HtmlEscape(L"Tom & Jerry's `x`.png") == L"Tom &amp; Jerry&#39;s &#96;x&#96;.png");
+}
+
+TEST_CASE("JsStringLiteral yields one inert string literal", "[t6][escape]")
+{
+	REQUIRE(JsStringLiteral(L"C:\\Photos") == L"\"C:\\u005cPhotos\"");
+	REQUIRE(JsStringLiteral(L"a`${alert(1)}`") == L"\"a\\u0060${alert(1)}\\u0060\"");
+	REQUIRE(JsStringLiteral(L"</script><script>") ==
+	        L"\"\\u003c/script\\u003e\\u003cscript\\u003e\"");
+	REQUIRE(JsStringLiteral(L"x\"y\n") == L"\"x\\u0022y\\u000a\"");
+	REQUIRE(JsStringLiteral(L"\u0159\u2028") == L"\"\u0159\\u2028\"");
+}

@@ -271,3 +271,46 @@ std::optional<std::filesystem::path> ResolveBelowFolder(const std::filesystem::p
 	return ResolveBelow(folder, relative);
 }
 //------------------------------------------------------------------------
+std::wstring HtmlEscape(std::wstring_view text)
+{
+	std::wstring out;
+	out.reserve(text.size());
+	for (wchar_t c : text)
+	{
+		switch (c)
+		{
+		case L'&': out += L"&amp;"; break;
+		case L'<': out += L"&lt;"; break;
+		case L'>': out += L"&gt;"; break;
+		case L'"': out += L"&quot;"; break;
+		case L'\'': out += L"&#39;"; break;
+		case L'`': out += L"&#96;"; break;
+		default: out += c;
+		}
+	}
+	return out;
+}
+//------------------------------------------------------------------------
+std::wstring JsStringLiteral(std::wstring_view text)
+{
+	static const wchar_t hex[] = L"0123456789abcdef";
+	std::wstring out = L"\"";
+	for (wchar_t c : text)
+	{
+		const unsigned u = static_cast<unsigned>(c);
+		// Quotes, backslash, everything an HTML parser could act on, and the
+		// line terminators JavaScript does not allow in a literal.
+		if (u < 0x20 || c == L'"' || c == L'\'' || c == L'\\' || c == L'<' || c == L'>' || c == L'&' ||
+		    c == L'`' || u == 0x2028 || u == 0x2029)
+		{
+			out += L"\\u";
+			for (int shift = 12; shift >= 0; shift -= 4)
+				out += hex[(u >> shift) & 0xF];
+		}
+		else
+			out += c;
+	}
+	out += L'"';
+	return out;
+}
+//------------------------------------------------------------------------
