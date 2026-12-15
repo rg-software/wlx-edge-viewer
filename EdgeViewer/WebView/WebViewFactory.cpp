@@ -486,6 +486,62 @@ void HandleSaveAttachment(ICoreWebView2* webview, HWND hWnd, const std::vector<s
 		reply(L"error", L"Could not write the attachment to the chosen folder.");
 }
 
+// Where the browser processes start. Every process inherits its parent's
+// current directory, and Total Commander keeps its own on the active
+// panel's folder - the folder of the viewed file. WebView2 starts the
+// browser process inside CreateCoreWebView2EnvironmentWithOptions, and
+// the browser starts the sandboxed renderers, so all of them would work
+// in that folder for as long as Total Commander runs: on a NAS share
+// mapped as a drive or a path beyond MAX_PATH a restricted-token process
+// may be unable to use it at all (blank view), a removable drive cannot
+// be ejected, and the folder is on the browser's DLL search path.
+// So the environment is created from the system folder (local, short,
+// writable only by administrators), and Total Commander's own directory
+// is restored as soon as the creation completes.
+namespace
+{
+std::wstring CurrentDirectory()
+{
+	const DWORD n = GetCurrentDirectoryW(0, nullptr);
+	if (n == 0)
+		return {};
+	std::wstring dir(n, L'\0');
+	const DWORD got = GetCurrentDirectoryW(n, dir.data());
+	dir.resize(got < n ? got : 0);
+	return dir;
+}
+
+std::wstring g_savedDirectory;  // Total Commander's, while the browser starts
+std::wstring g_launchDirectory; // the one set for the browser
+
+void EnterLaunchDirectory()
+{
+	if (!g_launchDirectory.empty())
+		return; // a creation is already in flight; its bracket covers this one
+	wchar_t system[MAX_PATH] = {};
+	const UINT n = GetSystemDirectoryW(system, MAX_PATH);
+	if (n == 0 || n >= MAX_PATH)
+		return;
+	std::wstring saved = CurrentDirectory();
+	if (saved.empty() || !SetCurrentDirectoryW(system))
+		return;
+	g_savedDirectory = std::move(saved);
+	g_launchDirectory = system;
+}
+
+void LeaveLaunchDirectory()
+{
+	if (g_launchDirectory.empty())
+		return;
+	// Total Commander may have changed folder meanwhile (the creation
+	// completes from its message loop); then its new choice stays.
+	if (_wcsicmp(CurrentDirectory().c_str(), g_launchDirectory.c_str()) == 0)
+		SetCurrentDirectoryW(g_savedDirectory.c_str());
+	g_savedDirectory.clear();
+	g_launchDirectory.clear();
+}
+}
+
 // Configure the WebView2 environment + controller for `hWnd`. The
 // function returns the synchronous HRESULT of the async
 // `CreateCoreWebView2EnvironmentWithOptions` call; the actual init
@@ -525,10 +581,12 @@ HRESULT QueueConfigureWebView2(HWND hWnd, const std::wstring& fileToLoad, const 
 		pBrowserExecFolder = execFolderFinal.data();
 	}
 
-	return CreateCoreWebView2EnvironmentWithOptions(pBrowserExecFolder, userDirFinal.data(), options.Get(),
+	EnterLaunchDirectory();
+	const HRESULT created = CreateCoreWebView2EnvironmentWithOptions(pBrowserExecFolder, userDirFinal.data(), options.Get(),
 		Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
 			[hWnd, fileToLoad, processor](HRESULT result, ICoreWebView2Environment* env) -> HRESULT
 			{
+				LeaveLaunchDirectory(); // the browser process is up (or failed)
 				if (FAILED(result))
 				{
 					DestroyWindow(hWnd);
@@ -645,6 +703,9 @@ HRESULT QueueConfigureWebView2(HWND hWnd, const std::wstring& fileToLoad, const 
 							return S_OK;
 						}).Get());
 			}).Get());
+	if (FAILED(created))
+		LeaveLaunchDirectory(); // no completion callback will come
+	return created;
 }
 } // namespace
 
