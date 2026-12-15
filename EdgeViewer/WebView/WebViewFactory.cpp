@@ -76,6 +76,54 @@ void InstallOfflineMode(const wil::com_ptr<ICoreWebView2>& webview)
 			args->put_Response(response.get());
 			return S_OK;
 		}).Get(), &token);
+
+	// The request filter above covers this view only. Close the other ways
+	// out (the engine-level switches are added in QueueConfigureWebView2):
+
+	// Pop-ups (window.open, target=_blank) would open a separate browser
+	// window that has none of these handlers.
+	webview->add_NewWindowRequested(Callback<ICoreWebView2NewWindowRequestedEventHandler>(
+		[](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT
+		{
+			args->put_Handled(TRUE); // handled without a window = blocked
+			return S_OK;
+		}).Get(), &token);
+
+	// Navigations of the view and its frames to anything non-local are
+	// stopped before they start, not answered with an error page.
+	auto cancelRemote = [](ICoreWebView2NavigationStartingEventArgs* args)
+	{
+		wil::unique_cotaskmem_string uri;
+		if (FAILED(args->get_Uri(&uri)) || !uri || !IsLocalUri(uri.get()))
+			args->put_Cancel(TRUE);
+	};
+	webview->add_NavigationStarting(Callback<ICoreWebView2NavigationStartingEventHandler>(
+		[cancelRemote](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT
+		{
+			cancelRemote(args);
+			return S_OK;
+		}).Get(), &token);
+	webview->add_FrameNavigationStarting(Callback<ICoreWebView2NavigationStartingEventHandler>(
+		[cancelRemote](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT
+		{
+			cancelRemote(args);
+			return S_OK;
+		}).Get(), &token);
+
+	// mailto:, ms-*: and other protocol handlers start other programs.
+	if (auto wv18 = webview.try_query<ICoreWebView2_18>())
+		wv18->add_LaunchingExternalUriScheme(Callback<ICoreWebView2LaunchingExternalUriSchemeEventHandler>(
+			[](ICoreWebView2*, ICoreWebView2LaunchingExternalUriSchemeEventArgs* args) -> HRESULT
+			{
+				args->put_Cancel(TRUE);
+				return S_OK;
+			}).Get(), &token);
+
+	// SmartScreen sends the URL of every navigation to Microsoft.
+	wil::com_ptr<ICoreWebView2Settings> settings;
+	webview->get_Settings(&settings);
+	if (auto settings8 = settings.try_query<ICoreWebView2Settings8>())
+		settings8->put_IsReputationCheckingRequired(FALSE);
 }
 
 void AddApplyStyleScript(const wil::com_ptr<ICoreWebView2>& webview)
@@ -529,8 +577,13 @@ HRESULT QueueConfigureWebView2(HWND hWnd, const std::wstring& fileToLoad, const 
 	// AdditionalBrowserArguments (restores master's [Chromium] Switches).
 	// The switches are plain ASCII, so this wstring conversion is acceptable.
 	auto switches = GlobalSettings()["WebView"]["Switches"];
+	std::wstring browserArgs(std::begin(switches), std::end(switches));
+	// OfflineMode also has to stop what never reaches WebResourceRequested
+	// (DNS prefetch, WebSocket, WebRTC); see OfflineBrowserArguments.
+	if (to_int(GlobalSettings()["WebView"]["OfflineMode"]))
+		browserArgs = OfflineBrowserArguments() + (browserArgs.empty() ? L"" : L" " + browserArgs);
 	auto options = Make<CoreWebView2EnvironmentOptions>();
-	options->put_AdditionalBrowserArguments(std::wstring(std::begin(switches), std::end(switches)).c_str());
+	options->put_AdditionalBrowserArguments(browserArgs.c_str());
 
 	// Register the private "evh://" custom scheme used to serve ForcedHtmlExt
 	// files (.xml/.xhtml) in place as text/html via WebResourceRequested (the

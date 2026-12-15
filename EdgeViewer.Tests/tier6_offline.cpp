@@ -256,3 +256,12 @@ TEST_CASE("JsStringLiteral yields one inert string literal", "[t6][escape]")
 	REQUIRE(JsStringLiteral(L"x\"y\n") == L"\"x\\u0022y\\u000a\"");
 	REQUIRE(JsStringLiteral(L"\u0159\u2028") == L"\"\u0159\\u2028\"");
 }
+
+TEST_CASE("Offline browser arguments cover DNS, proxies and WebRTC", "[t6]")
+{
+	const auto args = OfflineBrowserArguments();
+	REQUIRE(args.find(L"--host-resolver-rules=\"MAP * ~NOTFOUND\"") != std::wstring::npos);
+	REQUIRE(args.find(L"--proxy-server=") != std::wstring::npos);
+	REQUIRE(args.find(L"<-loopback>") != std::wstring::npos);
+	REQUIRE(args.find(L"disable_non_proxied_udp") != std::wstring::npos);
+}

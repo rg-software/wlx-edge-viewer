@@ -99,3 +99,18 @@ std::wstring HtmlEscape(std::wstring_view text);
 // that is also safe inside an inline <script> element.
 std::wstring JsStringLiteral(std::wstring_view text);
 //------------------------------------------------------------------------
+
+#include <string>
+
+//------------------------------------------------------------------------
+// [WebView] OfflineMode, engine level. The WebResourceRequested filter
+// sees ordinary requests only: not DNS prefetch and preconnect, not
+// WebSocket handshakes, not WebRTC/STUN traffic. These switches, added
+// to the browser arguments when OfflineMode is on, make the engine fail
+// all of them before they reach the network: every host name resolves
+// to nothing, everything that would use a proxy goes to a closed local
+// port, and WebRTC may not send UDP outside that proxy. The plugin's
+// virtual hosts and custom schemes are served inside the engine and are
+// not affected.
+std::wstring OfflineBrowserArguments();
+//------------------------------------------------------------------------

@@ -314,3 +314,11 @@ std::wstring JsStringLiteral(std::wstring_view text)
 	return out;
 }
 //------------------------------------------------------------------------
+std::wstring OfflineBrowserArguments()
+{
+	return L"--host-resolver-rules=\"MAP * ~NOTFOUND\""
+	       L" --proxy-server=\"127.0.0.1:9\" --proxy-bypass-list=\"<-loopback>\""
+	       L" --force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+	       L" --webrtc-ip-handling-policy=disable_non_proxied_udp";
+}
+//------------------------------------------------------------------------
