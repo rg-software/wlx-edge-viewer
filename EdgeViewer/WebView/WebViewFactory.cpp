@@ -557,9 +557,8 @@ void HandleSaveAttachment(ICoreWebView2* webview, HWND hWnd, const std::vector<s
 		return;
 	}
 
-	std::wstring target = folder + SanitizeAttachmentName(tokens[1]);
-	if (SaveAttachmentToFolder(folder, tokens[1], bytes))
-		reply(L"ok", L"Saved to " + target);
+	if (const auto target = SaveAttachmentToFolder(folder, tokens[1], bytes))
+		reply(L"ok", L"Saved to " + target->wstring());
 	else
 		reply(L"error", L"Could not write the attachment to the chosen folder.");
 }

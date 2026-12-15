@@ -176,9 +176,8 @@ void HandleLinuxSave(const ContainerInfo& info, const std::string& args)
 		return;
 	}
 
-	std::wstring target = folder + L"/" + SanitizeAttachmentName(filename);
-	if (SaveAttachmentToFolder(folder, filename, bytes))
-		reply(L"ok", L"Saved to " + target);
+	if (const auto target = SaveAttachmentToFolder(folder, filename, bytes))
+		reply(L"ok", L"Saved to " + target->wstring());
 	else
 		reply(L"error", L"Could not write the attachment to the chosen folder.");
 }

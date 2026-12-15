@@ -237,20 +237,60 @@ std::wstring BuildSaveResultScript(const std::wstring& status, const std::wstrin
 	return script;
 }
 //------------------------------------------------------------------------
+std::string ZoneIdentifierInternet()
+{
+	return "[ZoneTransfer]\r\nZoneId=3\r\n";
+}
+//------------------------------------------------------------------------
+bool MarkAsFromInternet(const fs::path& path)
+{
+#ifdef _WIN32
+	fs::path stream = path;
+	stream += L":Zone.Identifier";
+	std::ofstream zone(stream, std::ios::binary | std::ios::trunc);
+	if (!zone)
+		return false;
+	zone << ZoneIdentifierInternet();
+	return zone.good();
+#else
+	(void)path;
+	return true;
+#endif
+}
+//------------------------------------------------------------------------
 // Write `bytes` to `<folder>/<filename>`, sanitizing the name first.
-bool SaveAttachmentToFolder(const std::wstring& folder, const std::wstring& filename,
-                            std::vector<uint8_t>& bytes)
+std::optional<fs::path> SaveAttachmentToFolder(const std::wstring& folder, const std::wstring& filename,
+                                               std::vector<uint8_t>& bytes)
 {
 	std::wstring safeName = SanitizeAttachmentName(filename);
 	if (folder.empty() || safeName.empty())
-		return false;
+		return std::nullopt;
 
-	fs::path target = fs::path(folder) / safeName;
-	std::ofstream out(target, std::ios::binary | std::ios::trunc);
-	if (!out)
-		return false;
-	out.write(reinterpret_cast<const char*>(bytes.data()),
-	          static_cast<std::streamsize>(bytes.size()));
-	return out.good();
+	// Never replace an existing file: the name comes from the e-mail.
+	const fs::path wanted = fs::path(folder) / safeName;
+	fs::path target = wanted;
+	for (int n = 2;; ++n)
+	{
+		std::error_code ec;
+		if (!fs::exists(target, ec) && !ec)
+			break;
+		if (ec || n > 999)
+			return std::nullopt;
+		target = wanted.parent_path() /
+			(wanted.stem().wstring() + L" (" + std::to_wstring(n) + L")" + wanted.extension().wstring());
+	}
+
+	{
+		std::ofstream out(target, std::ios::binary | std::ios::trunc);
+		if (!out)
+			return std::nullopt;
+		out.write(reinterpret_cast<const char*>(bytes.data()),
+		          static_cast<std::streamsize>(bytes.size()));
+		if (!out.good())
+			return std::nullopt;
+	}
+	// Best effort: a share without alternate streams still gets the file.
+	MarkAsFromInternet(target);
+	return target;
 }
 //------------------------------------------------------------------------

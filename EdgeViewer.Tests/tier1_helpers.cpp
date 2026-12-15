@@ -89,3 +89,37 @@ TEST_CASE("jsEscape free function", "[t1][smoke]") {
     REQUIRE(jsEscape(L"don't") == L"don\\'t");
     REQUIRE(jsEscape(L"it's C:\\") == L"it\\'s C:\\\\");
 }
+TEST_CASE("SaveAttachmentToFolder never replaces a file and marks the copy", "[t1]") {
+    TempDir td;
+    std::vector<uint8_t> first{ 'a' }, second{ 'b' };
+    {
+        std::ofstream(td.path() / L"report.pdf") << "existing";
+    }
+
+    const auto saved = SaveAttachmentToFolder(td.path().wstring(), L"report.pdf", first);
+    REQUIRE(saved);
+    REQUIRE(saved->filename() == L"report (2).pdf");
+    const auto again = SaveAttachmentToFolder(td.path().wstring(), L"report.pdf", second);
+    REQUIRE(again);
+    REQUIRE(again->filename() == L"report (3).pdf");
+
+    std::ifstream keep(td.path() / L"report.pdf");
+    std::string text;
+    std::getline(keep, text);
+    REQUIRE(text == "existing");
+
+#ifdef _WIN32
+    std::filesystem::path stream = *saved;
+    stream += L":Zone.Identifier";
+    std::ifstream zone(stream, std::ios::binary);
+    if (zone) // absent only where the temp folder has no alternate streams
+    {
+        std::string content((std::istreambuf_iterator<char>(zone)), std::istreambuf_iterator<char>());
+        REQUIRE(content == ZoneIdentifierInternet());
+    }
+#endif
+}
+
+TEST_CASE("ZoneIdentifierInternet names the internet zone", "[t1]") {
+    REQUIRE(ZoneIdentifierInternet() == "[ZoneTransfer]\r\nZoneId=3\r\n");
+}
