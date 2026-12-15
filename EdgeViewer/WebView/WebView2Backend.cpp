@@ -299,7 +299,7 @@ bool WebView2Backend::BuildForcedHtmlResponse(
 		return false;
 
 	// Read the file into memory and wrap it in a stream for the response.
-	std::ifstream f(filePath, std::ios::binary);
+	std::ifstream f(ForFileApi(filePath), std::ios::binary);
 	if (!f)
 		return false;
 	std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
@@ -384,7 +384,7 @@ void WebView2Backend::ServeHostFileRead(const std::wstring& reqId, const std::ws
 	// the folder: the reply hands the bytes to page script.
 	if (ResolveEvhFilePath(url.c_str(), filePath) && IsCrossFileNavigationTarget(filePath))
 	{
-		std::ifstream f(filePath, std::ios::binary);
+		std::ifstream f(ForFileApi(filePath), std::ios::binary);
 		if (f)
 		{
 			bytes.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());

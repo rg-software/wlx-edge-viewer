@@ -24,7 +24,7 @@ public:
 private:
 	static bool isBinaryFile(const std::filesystem::path& path)
 	{
-		std::ifstream f(path, std::ios::binary);
+		std::ifstream f(ForFileApi(path), std::ios::binary);
 		if (!f)
 			return false;
 		unsigned char buf[8192];

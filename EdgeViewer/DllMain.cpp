@@ -70,7 +70,7 @@ HWND __stdcall ListLoadW(HWND ParentWin, const wchar_t* FileToLoad, int ShowFlag
 		return nullptr;
 
 	std::error_code ec;
-	if (!std::filesystem::exists(FileToLoad, ec) || ec)
+	if (!std::filesystem::exists(ForFileApi(FileToLoad), ec) || ec)
 		return nullptr;
 
 	auto processor = gsProcRegistry().FindProcessor(FileToLoad);
@@ -128,7 +128,7 @@ int __stdcall ListLoadNextW(HWND ParentWin, HWND ListWin, const wchar_t* FileToL
 		return LISTPLUGIN_ERROR;
 
 	std::error_code ec;
-	if (!std::filesystem::exists(FileToLoad, ec) || ec)
+	if (!std::filesystem::exists(ForFileApi(FileToLoad), ec) || ec)
 		return LISTPLUGIN_ERROR;
 
 	if (!gsProcRegistry().FindProcessor(FileToLoad))

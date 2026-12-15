@@ -18,35 +18,95 @@
 // platform-agnostic Platform.h surface.
 std::wstring GetModulePath()	// keep backslash at the end
 {
-	wchar_t iniFilePath[MAX_PATH];
-	GetModuleFileName(gs_PluginInstance, iniFilePath, MAX_PATH);
-	wcsrchr(iniFilePath, L'\\')[1] = L'\0';
+	// The plugin may be installed below a long path: grow until it fits.
+	std::wstring path(MAX_PATH, L'\0');
+	for (;;)
+	{
+		const DWORD n = GetModuleFileNameW(gs_PluginInstance, path.data(), static_cast<DWORD>(path.size()));
+		if (n == 0)
+			return L"";
+		if (n < path.size())
+		{
+			path.resize(n);
+			break;
+		}
+		if (path.size() >= 32768)
+			return L"";
+		path.resize(path.size() * 2);
+	}
+	return path.substr(0, path.rfind(L'\\') + 1);
+}
+//------------------------------------------------------------------------
+// Paths of this length and more need the \\?\ prefix: MAX_PATH less the
+// 8.3 file name a directory must still be able to hold (CreateDirectory's
+// limit is MAX_PATH - 12).
+constexpr size_t kLongPathLimit = MAX_PATH - 12;
 
-	return iniFilePath;
+fs::path ForFileApi(const fs::path& path)
+{
+	const std::wstring& in = path.native();
+	if (in.starts_with(L"\\\\?\\") || in.starts_with(L"\\\\.\\"))
+		return path;
+	// GetFullPathNameW does what the prefix turns off: it makes the path
+	// absolute, turns / into \, resolves . and .. and trims trailing dots
+	// and spaces. It is a string operation and takes any length.
+	std::wstring full(in.size() + MAX_PATH, L'\0');
+	DWORD n = GetFullPathNameW(in.c_str(), static_cast<DWORD>(full.size()), full.data(), nullptr);
+	if (n >= full.size())
+	{
+		full.resize(n);
+		n = GetFullPathNameW(in.c_str(), static_cast<DWORD>(full.size()), full.data(), nullptr);
+	}
+	if (n == 0 || n >= full.size())
+		return path;
+	full.resize(n);
+	return ExtendedLengthForm(full, kLongPathLimit);
+}
+//------------------------------------------------------------------------
+bool NeedsHostSideServing(const fs::path& path)
+{
+	// The virtual-host folder mapping is served by the browser process,
+	// which cannot read UNC shares with the user's session (see
+	// GetPhysicalPath) nor be relied on for paths beyond MAX_PATH.
+	return IsNetworkPath(path) || path.native().size() >= kLongPathLimit;
 }
 //------------------------------------------------------------------------
 // resolve links to make sure we have the actual target location
 // return the original path in case of errors
 std::wstring GetPhysicalPathForLink(const fs::path& path)
 {
-	HANDLE hFile = CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+	HANDLE hFile = CreateFileW(ForFileApi(path).c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
 		                       nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
 
 	if (hFile == INVALID_HANDLE_VALUE)
 		return path.wstring();
 
-	wchar_t buffer[MAX_PATH];
-	DWORD result = GetFinalPathNameByHandleW(hFile, buffer, MAX_PATH, FILE_NAME_NORMALIZED);
-
-    if (result == 0 || result >= MAX_PATH)
-        result = GetFinalPathNameByHandleW(hFile, buffer, MAX_PATH, FILE_NAME_OPENED);
+	// The final path can be longer than MAX_PATH; the call reports the size
+	// it needs when the buffer is too small.
+	auto finalPath = [hFile](DWORD flags) -> std::wstring
+	{
+		std::wstring buffer(MAX_PATH, L'\0');
+		DWORD n = GetFinalPathNameByHandleW(hFile, buffer.data(), static_cast<DWORD>(buffer.size()), flags);
+		if (n >= buffer.size())
+		{
+			buffer.resize(n);
+			n = GetFinalPathNameByHandleW(hFile, buffer.data(), static_cast<DWORD>(buffer.size()), flags);
+		}
+		if (n == 0 || n >= buffer.size())
+			return {};
+		buffer.resize(n);
+		return buffer;
+	};
+	std::wstring result = finalPath(FILE_NAME_NORMALIZED);
+	if (result.empty())
+		result = finalPath(FILE_NAME_OPENED);
 
 	CloseHandle(hFile);
 
-	if (result == 0 || result >= MAX_PATH)
+	if (result.empty())
 		return path.wstring();
 
-    return std::wstring(buffer);
+	return result;
 }
 //------------------------------------------------------------------------
 // Network shares come back from GetPhysicalPathForLink as \\?\UNC\... and,
@@ -86,13 +146,16 @@ fs::path NewTempFolder()
 //------------------------------------------------------------------------
 std::wstring GenTempFile(const fs::path& path, const std::wstring& ext)
 {
-    wchar_t tempPath[MAX_PATH], tempFile[MAX_PATH];
-    GetTempPathW(MAX_PATH, tempPath);
-    GetTempFileNameW(tempPath, L"UNC", 0, tempFile);
-    wcscat_s(tempFile, ext.c_str());
+    // GetTempPathW returns at most MAX_PATH + 1 characters; GetTempFileNameW
+    // writes at most MAX_PATH. Only the source can be long.
+    wchar_t tempPath[MAX_PATH + 1], tempFile[MAX_PATH];
+    if (!GetTempPathW(MAX_PATH + 1, tempPath) || !GetTempFileNameW(tempPath, L"UNC", 0, tempFile))
+        return L"";
+    std::wstring target = std::wstring(tempFile) + ext;
     gs_tempFiles.push_back(tempFile);
+    gs_tempFiles.push_back(target);
 
-    return CopyFileW(path.c_str(), tempFile, FALSE) ? std::wstring(tempFile) : L"";
+    return CopyFileW(ForFileApi(path).c_str(), target.c_str(), FALSE) ? target : L"";
 }
 //------------------------------------------------------------------------
 // Resolve symlinks/junctions, then normalize the result for rendering.
@@ -247,13 +310,10 @@ std::wstring PickFolder(const void* parentWindow, const std::wstring& defaultFol
 				// open the dialog pointed at it. SetFolder is the reliable
 				// initial-location API on the modern dialog.
 				std::wstring expanded = ExpandEnv(defaultFolder);
-				WCHAR full[MAX_PATH];
-				if (GetFullPathNameW(expanded.c_str(), MAX_PATH, full, nullptr) > 0)
-				{
-					wil::com_ptr<IShellItem> item;
-					if (SUCCEEDED(SHCreateItemFromParsingName(full, nullptr, IID_PPV_ARGS(&item))))
-						dialog->SetFolder(item.get());
-				}
+				const fs::path full = ForFileApi(expanded);
+				wil::com_ptr<IShellItem> item;
+				if (SUCCEEDED(SHCreateItemFromParsingName(full.c_str(), nullptr, IID_PPV_ARGS(&item))))
+					dialog->SetFolder(item.get());
 			}
 
 			// Show(owner) makes the dialog modal to the lister (or a

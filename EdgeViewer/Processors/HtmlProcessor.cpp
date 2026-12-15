@@ -40,7 +40,7 @@ bool IsForcedHtmlExt(const std::filesystem::path& ext)
 bool HtmlProcessor::InitPath(const std::filesystem::path& path)
 {
 	mPath = GetPhysicalPath(path);
-	if (!std::filesystem::exists(mPath))
+	if (!std::filesystem::exists(ForFileApi(mPath)))
 		return false;
 	if (!std::filesystem::is_regular_file(mPath))
 		return false;
@@ -49,7 +49,7 @@ bool HtmlProcessor::InitPath(const std::filesystem::path& path)
 //------------------------------------------------------------------------
 void HtmlProcessor::OpenIn(IWebView& webView) const
 {
-	if (!std::filesystem::exists(mPath) || !std::filesystem::is_regular_file(mPath))
+	if (!std::filesystem::exists(ForFileApi(mPath)) || !std::filesystem::is_regular_file(ForFileApi(mPath)))
 		return;
 
 	const auto root = documentRoot(mPath.parent_path());
@@ -69,7 +69,7 @@ void HtmlProcessor::OpenIn(IWebView& webView) const
 	// it must be registered BEFORE navigation to survive into the load).
 	std::vector<uint8_t> fileBytes;
 	{
-		std::ifstream f(mPath, std::ios::binary);
+		std::ifstream f(ForFileApi(mPath), std::ios::binary);
 		if (f.good())
 		{
 			f.seekg(0, std::ios::end);
@@ -106,7 +106,7 @@ void HtmlProcessor::OpenIn(IWebView& webView) const
 	// like a forced .xml/.xhtml file. Relative subresources then resolve
 	// against the real share directory (issue #77).
 #ifdef _WIN32
-	const bool network = IsNetworkPath(mPath);
+	const bool network = NeedsHostSideServing(mPath);
 	const std::wstring scheme = (forced || network) ? L"evh://local.example/" : L"http://local.example/";
 #else
 	const std::wstring scheme = L"http://local.example/";

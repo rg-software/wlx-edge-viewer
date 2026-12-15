@@ -19,14 +19,14 @@ std::filesystem::path DirProcessor::stripTwodots(const std::filesystem::path& pa
 bool DirProcessor::InitPath(const std::filesystem::path& path)
 {
 	mPath = GetPhysicalPath(stripTwodots(path));
-	if (!std::filesystem::exists(mPath))
+	if (!std::filesystem::exists(ForFileApi(mPath)))
 		return false;
-	return to_int(GlobalSettings()["Extensions"]["Dirs"]) && fs::is_directory(mPath);
+	return to_int(GlobalSettings()["Extensions"]["Dirs"]) && fs::is_directory(ForFileApi(mPath));
 }
 //------------------------------------------------------------------------
 void DirProcessor::OpenIn(IWebView& webView) const
 { 
-	if (!std::filesystem::exists(mPath) || !std::filesystem::is_directory(mPath))
+	if (!std::filesystem::exists(ForFileApi(mPath)) || !std::filesystem::is_directory(ForFileApi(mPath)))
 		return;
 	const auto& dirIni = GlobalSettings().get("Directory");
 	const auto cssFile = gs_IsDarkMode ? dirIni.get("CSSDark") : dirIni.get("CSS");
@@ -55,7 +55,7 @@ void DirProcessor::OpenIn(IWebView& webView) const
 	// plugin process — the same rewrite BaseFileProcessor applies to text
 	// loaders. Linux needs no rewrite (ev:// serves all files host-side).
 #ifdef _WIN32
-	if (IsNetworkPath(mPath))
+	if (NeedsHostSideServing(mPath))
 		wloader = ReplaceAll(wloader, L"http://local.example", L"evh://local.example");
 #endif
 
@@ -88,7 +88,9 @@ std::wstring DirProcessor::genBody(const std::filesystem::path& path) const
 	std::wstringstream ss;
 
 	std::vector<fs::directory_entry> entries;
-	for (auto const& dir_entry : fs::directory_iterator(path))
+	// Listed through the long form, so the entries carry it too; only
+	// their file names reach the page.
+	for (auto const& dir_entry : fs::directory_iterator(ForFileApi(path)))
 		entries.push_back(dir_entry);
 
 	// place directories before files, sort alphabetically

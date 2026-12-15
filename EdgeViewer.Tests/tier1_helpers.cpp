@@ -132,3 +132,17 @@ TEST_CASE("SanitizeAttachmentName never names a device or a stream", "[t1]") {
 TEST_CASE("ZoneIdentifierInternet names the internet zone", "[t1]") {
     REQUIRE(ZoneIdentifierInternet() == "[ZoneTransfer]\r\nZoneId=3\r\n");
 }
+
+TEST_CASE("ExtendedLengthForm prefixes long paths only", "[t1]") {
+    const std::wstring dir = L"C:\\" + std::wstring(260, L'a') + L"\\b.md";
+    const std::wstring unc = L"\\\\nas\\share\\" + std::wstring(260, L'a');
+
+    REQUIRE(ExtendedLengthForm(L"C:\\short\\b.md", 248) == L"C:\\short\\b.md");
+    REQUIRE(ExtendedLengthForm(dir, 248) == L"\\\\?\\" + dir);
+    REQUIRE(ExtendedLengthForm(unc, 248) == L"\\\\?\\UNC\\nas\\share\\" + std::wstring(260, L'a'));
+    // already extended or a device path: unchanged
+    REQUIRE(ExtendedLengthForm(L"\\\\?\\" + dir, 248) == L"\\\\?\\" + dir);
+    REQUIRE(ExtendedLengthForm(L"\\\\.\\pipe\\" + std::wstring(260, L'p'), 248) == L"\\\\.\\pipe\\" + std::wstring(260, L'p'));
+    // relative: unchanged (ForFileApi makes it absolute first)
+    REQUIRE(ExtendedLengthForm(std::wstring(300, L'r'), 248) == std::wstring(300, L'r'));
+}

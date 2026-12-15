@@ -156,9 +156,20 @@ mINI::INIStructure& GlobalSettings()
     return ini;
 }
 //------------------------------------------------------------------------
+std::wstring ExtendedLengthForm(const std::wstring& absolute, size_t limit)
+{
+	if (absolute.size() < limit || absolute.starts_with(L"\\\\?\\") || absolute.starts_with(L"\\\\.\\"))
+		return absolute;
+	if (absolute.starts_with(L"\\\\"))                 // \\server\share\...
+		return L"\\\\?\\UNC\\" + absolute.substr(2);
+	if (absolute.size() >= 3 && absolute[1] == L':' && absolute[2] == L'\\')
+		return L"\\\\?\\" + absolute;               // C:\...
+	return absolute;
+}
+//------------------------------------------------------------------------
 std::string ReadFile(const fs::path& path)  // presumed to be utf-8
 {
-    std::ifstream t(path);
+    std::ifstream t(ForFileApi(path));
     std::stringstream buffer;
     buffer << t.rdbuf();
     return buffer.str();

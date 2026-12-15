@@ -10,7 +10,7 @@ namespace { UrlProcessor url; }
 bool UrlProcessor::InitPath(const std::filesystem::path& path)
 {
 	mPath = GetPhysicalPath(path);
-	if (!std::filesystem::exists(mPath))
+	if (!std::filesystem::exists(ForFileApi(mPath)))
 		return false;
 	if (!std::filesystem::is_regular_file(mPath))
 		return false;
@@ -41,9 +41,9 @@ std::wstring UrlProcessor::refusedPage(const std::string& url)
 //------------------------------------------------------------------------
 void UrlProcessor::OpenIn(IWebView& webView) const
 { 
-	if (!std::filesystem::exists(mPath) || !std::filesystem::is_regular_file(mPath))
+	if (!std::filesystem::exists(ForFileApi(mPath)) || !std::filesystem::is_regular_file(ForFileApi(mPath)))
 		return;
-	std::ifstream file(mPath);
+	std::ifstream file(ForFileApi(mPath));
 	if (!file.good())
 		return;
 	
