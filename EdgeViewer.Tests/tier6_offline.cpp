@@ -307,3 +307,14 @@ TEST_CASE("Device names are recognised in any case and with an extension", "[t6]
     for (const wchar_t* name : { L"CONSOLE", L"icon.ico", L"COM10", L"LPT", L"COMA", L"report.con", L"", L"nul_" })
         REQUIRE_FALSE(IsReservedDeviceName(name));
 }
+
+TEST_CASE("Browser user data folder is never relative", "[t6][cleanup]")
+{
+	namespace fs = std::filesystem;
+	const fs::path plugin = fs::temp_directory_path() / "plugin";
+	REQUIRE(BrowserUserDataFolder(L"", plugin) == plugin);
+	REQUIRE(BrowserUserDataFolder(L"  ", plugin) == plugin);
+	REQUIRE(BrowserUserDataFolder(L"Profile", plugin) == plugin / "Profile");
+	const fs::path absolute = fs::temp_directory_path() / "profile";
+	REQUIRE(BrowserUserDataFolder(absolute.wstring(), plugin) == absolute);
+}

@@ -141,3 +141,13 @@ ShortcutTarget ClassifyShortcutUrl(const std::string& url, std::string& localPat
 // write to the device, not to a file.
 bool IsReservedDeviceName(std::wstring_view name);
 //------------------------------------------------------------------------
+
+//------------------------------------------------------------------------
+// The WebView2 user data folder for [WebView] UserDir, already expanded:
+// the plugin's folder when it is empty, and relative to the plugin's
+// folder when it is relative. Never relative itself: WebView2 and the
+// cleanup at exit would resolve it against the current directory, which
+// Total Commander keeps on the panel's folder.
+std::filesystem::path BrowserUserDataFolder(const std::wstring& expandedUserDir,
+                                            const std::filesystem::path& pluginDir);
+//------------------------------------------------------------------------

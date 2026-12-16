@@ -1,4 +1,5 @@
 #include "Globals.h"
+#include "WebPolicy.h"
 #include "Navigator.h"
 #include "Processors/ProcessorRegistry.h"
 #include "EdgeLister.h"
@@ -40,8 +41,13 @@ BOOL APIENTRY DllMain(HINSTANCE hinst, unsigned long reason, void* lpReserved)
 		RemoveTempFiles();
 		if (to_int(GlobalSettings()["WebView"]["CleanupOnExit"]))
 		{
-			auto userDirFinal = ExpandEnv(to_utf16(GlobalSettings()["WebView"]["UserDir"]));
-			fs::remove_all(fs::path(userDirFinal) / L"EBWebView");
+			// Never relative (BrowserUserDataFolder), and never throws while
+			// the plugin unloads.
+			const auto userDirFinal = BrowserUserDataFolder(
+				ExpandEnv(to_utf16(GlobalSettings()["WebView"]["UserDir"])), GetModulePath());
+			std::error_code ec;
+			if (userDirFinal.is_absolute())
+				fs::remove_all(userDirFinal / L"EBWebView", ec);
 		}
 	}
 

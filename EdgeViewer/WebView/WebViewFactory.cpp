@@ -570,7 +570,8 @@ void HandleSaveAttachment(ICoreWebView2* webview, HWND hWnd, const std::vector<s
 // destroy the HWND so TC doesn't keep an uninitialized lister window.
 HRESULT QueueConfigureWebView2(HWND hWnd, const std::wstring& fileToLoad, const ProcessorInterface* processor)
 {
-	auto userDirFinal = ExpandEnv(to_utf16(GlobalSettings()["WebView"]["UserDir"]));
+	auto userDirFinal = BrowserUserDataFolder(ExpandEnv(to_utf16(GlobalSettings()["WebView"]["UserDir"])),
+	                                         GetModulePath()).wstring();
 
 	// [WebView] Switches: engine command-line flags forwarded verbatim as
 	// AdditionalBrowserArguments (restores master's [Chromium] Switches).

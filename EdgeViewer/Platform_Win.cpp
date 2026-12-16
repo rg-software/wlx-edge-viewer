@@ -1,5 +1,6 @@
 #include "Platform.h"
 #include "Globals.h"
+#include "WebPolicy.h"
 
 #include <windows.h>
 #include <shlwapi.h>
@@ -183,8 +184,8 @@ std::wstring ExpandEnv(const std::wstring& path)
                 userDirExpanded = buf.data();
         }
     }
-    if (userDirExpanded.empty())
-        userDirExpanded = pluginDir;
+    // The same folder WebView2 gets (empty or relative: the plugin's).
+    userDirExpanded = BrowserUserDataFolder(userDirExpanded, pluginDir).wstring();
 
     // Expand pseudo-vars in the requested value. Up to 4 passes so that
     // chained references (A -> B -> C -> D -> %PluginDir%) fully resolve;

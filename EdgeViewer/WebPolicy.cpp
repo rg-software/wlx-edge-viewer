@@ -405,3 +405,12 @@ bool IsReservedDeviceName(std::wstring_view name)
 	return (digit >= L'0' && digit <= L'9') || digit == L'\u00B9' || digit == L'\u00B2' || digit == L'\u00B3';
 }
 //------------------------------------------------------------------------
+std::filesystem::path BrowserUserDataFolder(const std::wstring& expandedUserDir,
+                                            const std::filesystem::path& pluginDir)
+{
+	if (expandedUserDir.find_first_not_of(L" \t") == std::wstring::npos)
+		return pluginDir;
+	const std::filesystem::path folder(expandedUserDir);
+	return folder.is_absolute() ? folder : pluginDir / folder;
+}
+//------------------------------------------------------------------------
