@@ -55,6 +55,25 @@ TEST_CASE("BuildDetectString Dirs controls trailing empty ext", "[t4][smoke]") {
     }
 }
 
+TEST_CASE("BuildDetectString trims extensions and skips empty ones", "[t4][smoke]") {
+    auto ini = IniBuilder().with("Extensions", "HTML", "htm, XML").with("Extensions", "Markdown", "md,,\tmarkdown ")
+        .with("Extensions", "Dirs", "0").build();
+    REQUIRE(BuildDetectString(ini) == "EXT=\"htm\"|EXT=\"XML\"|EXT=\"md\"|EXT=\"markdown\"");
+}
+
+TEST_CASE("ExtensionInList reads the list as the detect string does", "[t4][smoke]") {
+    // Total Commander sends what the detect string lists; the plugin must
+    // accept it. "PNG, ICO" lists "ICO", so ".ico" must open.
+    REQUIRE(ExtensionInList("PNG, ICO", ".ico"));
+    REQUIRE(ExtensionInList("PNG,\tICO ,SVG", ".ICO"));
+    REQUIRE(ExtensionInList("png,ico", "ICO"));
+    REQUIRE_FALSE(ExtensionInList("PNG, ICO", ".ic"));
+    REQUIRE_FALSE(ExtensionInList("PNG,,ICO", "."));
+    REQUIRE_FALSE(ExtensionInList("PNG,,ICO", ""));
+    REQUIRE_FALSE(ExtensionInList("", ".png"));
+    REQUIRE_FALSE(ExtensionInList("TAR.GZ", ".gz"));
+}
+
 TEST_CASE("ZoomHotkeyHandled pure function", "[t4][smoke]") {
     double newZoom = -1.0;
 
