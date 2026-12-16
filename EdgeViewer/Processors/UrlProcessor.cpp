@@ -12,7 +12,7 @@ bool UrlProcessor::InitPath(const std::filesystem::path& path)
 	mPath = GetPhysicalPath(path);
 	if (!std::filesystem::exists(ForFileApi(mPath)))
 		return false;
-	if (!std::filesystem::is_regular_file(mPath))
+	if (!std::filesystem::is_regular_file(ForFileApi(mPath)))
 		return false;
 	return isType(path.extension(), "URL");
 }
