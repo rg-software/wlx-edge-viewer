@@ -74,6 +74,21 @@
         return src;
       };
 
+      // mhtml2html inlines a stylesheet only when its part's type is
+      // exactly "text/css"; Internet Explorer and Outlook write
+      // "text/css;" with the charset on a continuation line, which
+      // mhtml2html joins into "text/css;charset=...". Such a <link> stayed
+      // and pointed nowhere: the page lost all its styles. The charset has
+      // done its work once the archive is parsed (the parts are decoded),
+      // so each part's type is cut to its media type before converting.
+      const convertArchive = src => {
+        const archive = mhtml2html.parse(src);
+        for (const part of Object.values(archive.media).concat(Object.values(archive.frames)))
+          if (typeof part.type === 'string')
+            part.type = part.type.split(';')[0].trim().toLowerCase();
+        return mhtml2html.convert(archive);
+      };
+
       const convertWithForcedCharset = (bytes, tag) => {
         let src = toByteString(bytes);
         src = reencodePartToUtf8(src, tag);
@@ -84,13 +99,13 @@
         src = src.replace(
           /(<meta[^>]+http-equiv\s*=\s*['"]?content-type[^>]*?charset\s*=\s*['"]?)[^"'\s>;]+/gi,
           '$1utf-8');
-        return mhtml2html.convert(src);
+        return convertArchive(src);
       };
 
       const render = (bytes, forcedTag) => {
         const h = forcedTag
           ? convertWithForcedCharset(bytes, forcedTag)
-          : mhtml2html.convert(toByteString(bytes));
+          : convertArchive(toByteString(bytes));
         const e = h.window.document.documentElement;
         document.getElementById('content').innerHTML = e.innerHTML;
       };
