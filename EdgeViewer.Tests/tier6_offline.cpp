@@ -298,3 +298,12 @@ TEST_CASE("Shortcut targets: file URLs must name a local path", "[t6][url]")
 	REQUIRE(path == "/home/u/a b.html");
 #endif
 }
+
+TEST_CASE("Device names are recognised in any case and with an extension", "[t6][save]")
+{
+    for (const wchar_t* name : { L"CON", L"con.txt", L"Nul", L"aux.tar.gz", L"PRN ", L"COM1", L"com9.log",
+                                 L"LPT0", L"COM1 .log", L"LPT\u00B9" })
+        REQUIRE(IsReservedDeviceName(name));
+    for (const wchar_t* name : { L"CONSOLE", L"icon.ico", L"COM10", L"LPT", L"COMA", L"report.con", L"", L"nul_" })
+        REQUIRE_FALSE(IsReservedDeviceName(name));
+}

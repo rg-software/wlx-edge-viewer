@@ -389,3 +389,19 @@ ShortcutTarget ClassifyShortcutUrl(const std::string& url, std::string& localPat
 	return ShortcutTarget::LocalFile;
 }
 //------------------------------------------------------------------------
+bool IsReservedDeviceName(std::wstring_view name)
+{
+	std::wstring_view base = name.substr(0, name.find(L'.'));
+	while (!base.empty() && base.back() == L' ')
+		base.remove_suffix(1);
+	std::wstring upper;
+	for (wchar_t c : base)
+		upper += (c >= L'a' && c <= L'z') ? static_cast<wchar_t>(c - L'a' + L'A') : c;
+	if (upper == L"CON" || upper == L"PRN" || upper == L"AUX" || upper == L"NUL")
+		return true;
+	if (upper.size() != 4 || (upper.compare(0, 3, L"COM") != 0 && upper.compare(0, 3, L"LPT") != 0))
+		return false;
+	const wchar_t digit = upper[3];
+	return (digit >= L'0' && digit <= L'9') || digit == L'\u00B9' || digit == L'\u00B2' || digit == L'\u00B3';
+}
+//------------------------------------------------------------------------

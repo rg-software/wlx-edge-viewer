@@ -120,6 +120,15 @@ TEST_CASE("SaveAttachmentToFolder never replaces a file and marks the copy", "[t
 #endif
 }
 
+TEST_CASE("SanitizeAttachmentName never names a device or a stream", "[t1]") {
+    REQUIRE(SanitizeAttachmentName(L"CON.txt") == L"_CON.txt");
+    REQUIRE(SanitizeAttachmentName(L"nul") == L"_nul");
+    REQUIRE(SanitizeAttachmentName(L"a\x01" L"b.txt") == L"a_b.txt");
+    REQUIRE(SanitizeAttachmentName(L"report.pdf:Zone.Identifier") == L"report.pdf_Zone.Identifier");
+    REQUIRE(SanitizeAttachmentName(L" .. ") == L"attachment");
+    REQUIRE(SanitizeAttachmentName(L"icon.ico") == L"icon.ico");
+}
+
 TEST_CASE("ZoneIdentifierInternet names the internet zone", "[t1]") {
     REQUIRE(ZoneIdentifierInternet() == "[ZoneTransfer]\r\nZoneId=3\r\n");
 }

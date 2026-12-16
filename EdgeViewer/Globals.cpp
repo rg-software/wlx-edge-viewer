@@ -1,5 +1,6 @@
 #include "Globals.h"
 #include "Platform.h"
+#include "WebPolicy.h"
 
 #include <fstream>
 #include <sstream>
@@ -200,12 +201,15 @@ std::wstring SanitizeAttachmentName(const std::wstring& name)
 	for (size_t i = 0; i < out.size(); ++i)
 	{
 		wchar_t c = out[i];
-		if (c == L'|' || c == L'\"' || c == L'\r' || c == L'\n' || c == L'\t' ||
+		if (c < 0x20 || c == L'|' || c == L'\"' ||
 		    c == L'\\' || c == L'/' || c == L':' || c == L'*' || c == L'?' ||
 		    c == L'<' || c == L'>')
 			out[i] = L'_';
 	}
-	return out.empty() ? L"attachment" : out;
+	if (out.empty())
+		return L"attachment";
+	// "CON.txt" would be the console device, not a file.
+	return IsReservedDeviceName(out) ? L"_" + out : out;
 }
 //------------------------------------------------------------------------
 // Build the JS that reports a save result to the loader's
