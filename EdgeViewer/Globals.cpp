@@ -62,8 +62,12 @@ std::wstring ReplaceAll(const std::wstring& in, const std::wstring& from, const 
 //------------------------------------------------------------------------
 void RemoveTempFiles()
 {
+    // Runs at unload: a file still open or already gone must not throw.
+    // An entry may be a folder (NewTempFolder).
+    std::error_code ec;
     for (const auto& path : gs_tempFiles)
-        fs::remove(path);
+        fs::remove_all(path, ec);
+    gs_tempFiles.clear();
 }
 //------------------------------------------------------------------------
 namespace

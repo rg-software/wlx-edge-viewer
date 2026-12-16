@@ -126,14 +126,12 @@ void WebView2Backend::NavigateToString(const std::wstring& html,
 	constexpr std::size_t kMaxInlineWchar = 1'000'000;
 	if (html.size() > kMaxInlineWchar)
 	{
-		wchar_t tempDir[MAX_PATH];
-		wchar_t tempFile[MAX_PATH];
-		if (GetTempPathW(MAX_PATH, tempDir) && GetTempFileNameW(tempDir, L"evw", 0, tempFile))
+		// A folder of its own (NewTempFolder): the virtual host below
+		// serves that folder, so the page can read nothing else in %TEMP%.
+		const auto folder = NewTempFolder();
+		if (!folder.empty())
 		{
-			std::wstring tmpPath = tempFile;
-			tmpPath += L".html";
-			MoveFileW(tempFile, tmpPath.c_str());
-
+			const auto tmpPath = folder / L"page.html";
 			std::ofstream out(tmpPath, std::ios::binary | std::ios::trunc);
 			if (out)
 			{
@@ -144,16 +142,13 @@ void WebView2Backend::NavigateToString(const std::wstring& html,
 				{
 					// Host name is per-backend (each lister window owns its
 					// own ICoreWebView2), so reuse a fixed synthetic name.
-					auto folder = fs::path(tmpPath).parent_path();
+					// The folder is removed at unload (RemoveTempFiles).
 					auto webview23 = mWebView.try_query<ICoreWebView2_3>();
 					webview23->SetVirtualHostNameToFolderMapping(
 						L"lister.example", folder.c_str(),
 						COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
 
-					std::wstring uri = L"http://lister.example/" + fs::path(tmpPath).filename().wstring();
-					mWebView->Navigate(uri.c_str());
-
-					gs_tempFiles.push_back(tmpPath);
+					mWebView->Navigate(L"http://lister.example/page.html");
 					return;
 				}
 			}
