@@ -214,7 +214,11 @@ std::wstring PickFolder(const void* parentWindow, const std::wstring& defaultFol
 	if (SUCCEEDED(hr))
 	{
 		// Folder picker that only accepts real filesystem folders.
-		hr = dialog->SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
+		// FOS_NOCHANGEDIR: the dialog must not make the chosen folder the
+		// process's current directory. That directory is Total Commander's,
+		// which keeps it on the active panel's folder; after a save the
+		// lister showed the chosen folder instead of the e-mail.
+		hr = dialog->SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_NOCHANGEDIR);
 		if (SUCCEEDED(hr))
 		{
 			HWND owner = parentWindow
@@ -237,8 +241,15 @@ std::wstring PickFolder(const void* parentWindow, const std::wstring& defaultFol
 			}
 
 			// Show(owner) makes the dialog modal to the lister (or a
-			// toplevel dialog when there is no parent).
-			if (dialog->Show(owner) == S_OK)
+			// toplevel dialog when there is no parent). The current
+			// directory is restored afterwards as well, in case a shell
+			// extension in the dialog changes it regardless of the flag.
+			std::wstring savedDir(GetCurrentDirectoryW(0, nullptr), L'\0');
+			savedDir.resize(savedDir.empty() ? 0 : GetCurrentDirectoryW(static_cast<DWORD>(savedDir.size()), savedDir.data()));
+			const HRESULT shown = dialog->Show(owner);
+			if (!savedDir.empty())
+				SetCurrentDirectoryW(savedDir.c_str());
+			if (shown == S_OK)
 			{
 				wil::com_ptr<IShellItem> result;
 				if (SUCCEEDED(dialog->GetResult(&result)))
