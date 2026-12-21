@@ -5,6 +5,8 @@
     <link rel="stylesheet" href="http://assets.example/asciidoctor/__CSS_NAME__">
     <link rel="stylesheet" href="http://assets.example/asciidoctor/font-awesome/4.7.0/css/font-awesome.min.css">
     <link rel="stylesheet" href="http://assets.example/highlight_js/__HLJS_CSS__" />
+    <script src="http://assets.example/dompurify/purify.min.js"></script>
+    <script src="http://assets.example/sanitize.js"></script>
     <script src="http://assets.example/asciidoctor/asciidoctor.min.js"></script>
     <script src="http://assets.example/detect-charset.js"></script>
     <script src="http://assets.example/highlight_js/highlight.min.js"></script>
@@ -27,7 +29,7 @@
           ? new TextDecoder(detect_charset(content)).decode(content)
           : content;
         const html = asciidoctor.convert(text,{'safe': 'unsafe', 'header_footer': false, 'attributes': {'allow-uri-read':''}});
-        document.getElementById('target').innerHTML = html;
+        document.getElementById('target').innerHTML = evSanitize(html);
         hljs.highlightAll();
       });
     </script>

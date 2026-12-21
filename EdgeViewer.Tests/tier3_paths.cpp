@@ -71,6 +71,25 @@ TEST_CASE("GenTempFile + RemoveTempFiles lifecycle", "[t3]") {
     REQUIRE_FALSE(fs::exists(temp));  // temp file was removed
 }
 
+#ifdef _WIN32
+TEST_CASE("NewTempFolder gives each page a fresh random folder", "[t3]") {
+    const auto a = NewTempFolder();
+    const auto b = NewTempFolder();
+    REQUIRE_FALSE(a.empty());
+    REQUIRE_FALSE(b.empty());
+    REQUIRE(a != b);
+    REQUIRE(fs::is_empty(a));
+    REQUIRE(a.filename().wstring().starts_with(L"EdgeViewer-"));
+    REQUIRE(a.filename().wstring().size() == 11 + 32);
+    REQUIRE(fs::equivalent(a.parent_path(), fs::temp_directory_path()));
+    std::ofstream(a / "page.html") << "x";
+
+    RemoveTempFiles();
+    REQUIRE_FALSE(fs::exists(a));
+    REQUIRE_FALSE(fs::exists(b));
+}
+#endif
+
 TEST_CASE("IsNetworkPath classifies UNC vs local paths", "[t3]") {
     SECTION("plain UNC share path is a network path") {
         REQUIRE(IsNetworkPath(LR"(\\server\share\folder\file.md)"));

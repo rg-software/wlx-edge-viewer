@@ -23,6 +23,13 @@ std::wstring GetPhysicalPath(const fs::path& path);
 // false there.
 bool IsNetworkPath(const fs::path& path);
 std::wstring GenTempFile(const fs::path& path, const std::wstring& ext);
+#ifdef _WIN32
+// A new, empty folder below %TEMP% with a random name (EdgeViewer-<128
+// random bits>), registered for RemoveTempFiles. A folder given to the web
+// engine (a virtual host mapping) then holds one file only, never other
+// programs' files from %TEMP%. Empty path on failure.
+fs::path NewTempFolder();
+#endif
 void RemoveTempFiles();
 std::wstring PickFolder(const void* parentWindow, const std::wstring& defaultFolder = L"");	// empty string = user cancelled
 //------------------------------------------------------------------------

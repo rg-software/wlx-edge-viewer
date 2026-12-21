@@ -21,6 +21,8 @@ bool ProcessorRegistry::LoadAndOpen(const std::filesystem::path& path, IWebView&
 	const auto p = FindProcessor(path);
 	if (p == nullptr)
 		return false;
+	// Grants follow the processor that opens the view, never the previous one.
+	webView.SetHostCommands(p->hostCommands());
 	p->OpenIn(webView);
 	return true;
 }

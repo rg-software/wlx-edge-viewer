@@ -19,6 +19,8 @@
     </style>
     <link rel="stylesheet" href="http://assets.example/highlight_js/__HLJS_CSS__">
     <link rel="stylesheet" href="http://assets.example/markdown/__ALERT_CSS__">
+    <script src="http://assets.example/dompurify/purify.min.js"></script>
+    <script src="http://assets.example/sanitize.js"></script>
     <script src="http://assets.example/detect-charset.js"></script>
     <script src="http://assets.example/markdown/marked.umd.js"></script>
     <script src="http://assets.example/markdown/marked-footnote.umd.js"></script>
@@ -55,7 +57,7 @@
 
           // remove YAML frontmatter (must start at the very beginning of the file)
           const htmlWithoutYaml = decoder.decode(t).replace(/^---\r?\n[\s\S]*?\n---\r?\n?/, '');
-          document.getElementById('content').innerHTML = marked.parse(htmlWithoutYaml);
+          document.getElementById('content').innerHTML = evSanitize(marked.parse(htmlWithoutYaml));
 
           // ---- MathJax----
           try {
