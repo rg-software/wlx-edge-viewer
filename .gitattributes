@@ -1,0 +1,46 @@
+# Store text files with LF line endings and let each checkout use the
+# platform's own: the plugin is built on Windows and Linux alike.
+# Before this file existed, files mixed LF and CRLF, some within one file.
+* text=auto
+
+# Windows command scripts misbehave with LF (labels, goto); Visual Studio
+# writes its solution files with CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sln text eol=crlf
+
+# Shell scripts run on Linux (Double Commander build): a CR would break them.
+*.sh text eol=lf
+
+# The example files are test input whose exact bytes matter: line endings
+# (MIME requires CRLF), legacy 8-bit charsets. Git must never convert them.
+Examples/** -text
+
+# Third-party JavaScript, CSS and fonts are kept byte-identical to their
+# upstream releases, so their recorded hashes (npm integrity, SHA-256) can
+# be checked against the files in any checkout.
+Resources/assets/**/*.min.js       -text
+Resources/assets/**/*.min.css      -text
+Resources/assets/**/*.umd.js       -text
+Resources/assets/dompurify/**      -text
+Resources/assets/highlight_js/**   -text
+Resources/assets/katex/**          -text
+Resources/assets/mathjax/**        -text
+Resources/assets/asciidoctor/font-awesome/** -text
+
+# The resource script is UTF-16LE, which git cannot convert line by line.
+*.rc -text
+
+# Explicitly mark binary formats so git never touches their bytes.
+*.png    binary
+*.ico    binary
+*.otf    binary
+*.eot    binary
+*.ttf    binary
+*.woff   binary
+*.woff2  binary
+*.wlx    binary
+*.wlx64  binary
+*.dll    binary
+*.exe    binary
+*.zip    binary
