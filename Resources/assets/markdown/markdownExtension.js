@@ -63,6 +63,33 @@ const markdownAlertExtension = {
   }
 };
 
+// Maths as GitHub writes it: $$...$$ (display, may span lines) and
+// $...$ inline, the latter only when the $ are hugged by the formula
+// ("$x$", not "$ 5 and $ 10") and the closing one is not followed by a
+// digit, so prices stay text. The TeX is kept from Markdown (which would
+// eat "\,", "\\" and turn "_a_" into emphasis) and handed to MathJax
+// with its default delimiters, \( \) and \[ \], as escaped text.
+// Code spans and blocks, and an escaped \$, never get here.
+const markdownMathExtension = {
+  name: "math",
+  level: "inline",
+  start(src) {
+    const i = src.indexOf('$');
+    return i < 0 ? undefined : i;
+  },
+  tokenizer(src) {
+    let m = /^\$\$((?:\\[\s\S]|[^\\$])+?)\$\$/.exec(src);
+    if (m && m[1].trim() && !/\n[ \t]*\n/.test(m[1]))
+      return { type: "math", raw: m[0], text: m[1].trim(), display: true };
+    m = /^\$(?![\s$])((?:\\.|[^\\$\n])+?)\$(?!\d)/.exec(src);
+    if (m && !/\s$/.test(m[1]))
+      return { type: "math", raw: m[0], text: m[1], display: false };
+  },
+  renderer(token) {
+    return token.display ? `\\[${escapeHtml(token.text)}\\]` : `\\(${escapeHtml(token.text)}\\)`;
+  }
+};
+
 function escapeHtml(str){
   const entityList = [
     {char:"&",entity:"&amp;"},
