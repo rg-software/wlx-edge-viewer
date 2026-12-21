@@ -69,7 +69,7 @@ rel=3Dalternate>
 	PADDING-RIGHT: 0px; PADDING-LEFT: 10px; LEFT: 240px; PADDING-BOTTOM: =
 0px; MARGIN-LEFT: -100%; WIDTH: 200px; PADDING-TOP: 0px
 }
-UNKNOWN {
+#left {
 	LEFT: -250px
 }
 #right {
