@@ -18,6 +18,17 @@ TEST_CASE("to_utf8 known conversions", "[t1][smoke]") {
     REQUIRE(to_utf8(L"").empty());
 }
 
+TEST_CASE("to_utf8 and to_utf16 handle characters outside the BMP", "[t1]") {
+    // U+1F600 is one 4-byte UTF-8 sequence, not two 3-byte encodings of
+    // its surrogates (what codecvt_utf8<wchar_t> produced on Windows).
+    REQUIRE(to_utf8(L"a\xD83D\xDE00" L"b") == "a\xF0\x9F\x98\x80" "b");
+    REQUIRE(to_utf16("a\xF0\x9F\x98\x80" "b") == L"a\xD83D\xDE00" L"b");
+}
+
+TEST_CASE("to_utf16 replaces invalid UTF-8 instead of throwing", "[t1]") {
+    REQUIRE(to_utf16("a\xFF" "b") == L"a\xFFFD" L"b");
+}
+
 TEST_CASE("to_utf16 known conversions", "[t1][smoke]") {
     REQUIRE(to_utf16("").empty());
     REQUIRE(to_utf16(std::string("hello")) == L"hello");

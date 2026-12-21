@@ -348,7 +348,7 @@ TEST_CASE("UrlProcessor::OpenIn delegates to HtmlProcessor for file:// URLs", "[
 		// path is encoded as forward slashes per .url convention
 		auto innerPosix = inner.wstring();
 		std::replace(innerPosix.begin(), innerPosix.end(), L'\\', L'/');
-		os << "URL=file:///" << std::string(innerPosix.begin(), innerPosix.end());
+		os << "URL=file:///" << to_utf8(innerPosix);
 	}
 
 	UrlProcessor p;

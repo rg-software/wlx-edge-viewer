@@ -4,9 +4,11 @@
 #include <fstream>
 #include <sstream>
 #include <format>
+#include <algorithm>
+#ifndef _WIN32
 #include <codecvt>
 #include <locale>
-#include <algorithm>
+#endif
 
 std::map<void*, std::shared_ptr<IWebView>> gs_Views;
 #ifdef _WIN32
@@ -17,11 +19,40 @@ std::map<const ProcessorInterface*, double> gs_ZoomFactor;
 std::vector<std::wstring> gs_tempFiles;
 std::map<void*, bool> gs_QuickView;
 //------------------------------------------------------------------------
+#ifdef _WIN32
+// wchar_t is a UTF-16 code unit here. std::codecvt_utf8<wchar_t> treats it
+// as UCS-2: a character outside the BMP (an emoji in a file name or an
+// ini value) became two invalid 3-byte sequences one way and a
+// std::range_error the other, and invalid UTF-8 threw as well. Windows'
+// own conversion handles surrogate pairs and replaces invalid input
+// with U+FFFD instead of throwing.
 std::string to_utf8(const std::wstring& in)
 {
-	// C++23 still deprecates wstring_convert, but both toolchains (MSVC
-	// stdcpplatest, GCC -std=c++23) accept it; it is the only
-	// <codecvt> entry point that works on both platforms.
+	if (in.empty())
+		return {};
+	const int n = WideCharToMultiByte(CP_UTF8, 0, in.data(), static_cast<int>(in.size()), nullptr, 0, nullptr, nullptr);
+	std::string out(n > 0 ? n : 0, '\0');
+	if (n > 0)
+		WideCharToMultiByte(CP_UTF8, 0, in.data(), static_cast<int>(in.size()), out.data(), n, nullptr, nullptr);
+	return out;
+}
+//------------------------------------------------------------------------
+std::wstring to_utf16(const std::string& in)
+{
+	if (in.empty())
+		return {};
+	const int n = MultiByteToWideChar(CP_UTF8, 0, in.data(), static_cast<int>(in.size()), nullptr, 0);
+	std::wstring out(n > 0 ? n : 0, L'\0');
+	if (n > 0)
+		MultiByteToWideChar(CP_UTF8, 0, in.data(), static_cast<int>(in.size()), out.data(), n);
+	return out;
+}
+#else
+// wchar_t holds whole code points (UTF-32) here, which codecvt_utf8
+// converts correctly. <codecvt> is deprecated but has no standard
+// replacement yet.
+std::string to_utf8(const std::wstring& in)
+{
 	std::wstring_convert<std::codecvt_utf8<wchar_t>> conv;
 	return conv.to_bytes(in);
 }
@@ -31,6 +62,7 @@ std::wstring to_utf16(const std::string& in)
 	std::wstring_convert<std::codecvt_utf8<wchar_t>> conv;
 	return conv.from_bytes(in);
 }
+#endif
 //------------------------------------------------------------------------
 int to_int(const std::string& in)
 {

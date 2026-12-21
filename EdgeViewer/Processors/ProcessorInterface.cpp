@@ -4,7 +4,6 @@
 #include <regex>
 #include <format>
 #include <string>
-#include <codecvt>
 #include <locale>
 #include <cwctype>
 #include <cctype>
@@ -54,8 +53,7 @@ std::wstring percentEncode(const std::wstring& in)
 	// Encode the wstring as UTF-8 bytes (the only path through the WebView
 	// expects UTF-8 URLs), then percent-encode bytes outside the unreserved
 	// set.
-	std::wstring_convert<std::codecvt_utf8<wchar_t>> conv;
-	std::string utf8 = conv.to_bytes(in);
+	const std::string utf8 = to_utf8(in);
 
 	std::wstring out;
 	out.reserve(utf8.size() * 3);
