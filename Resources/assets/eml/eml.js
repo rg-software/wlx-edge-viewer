@@ -79,6 +79,47 @@
       || 'attachment';
   }
 
+  // A part without a file name is listed and saved as "attachment" with
+  // the extension of its type, so the saved file opens with its program.
+  var EXT_BY_TYPE = {
+    'text/calendar': 'ics', 'application/ics': 'ics', 'text/plain': 'txt',
+    'text/html': 'html', 'text/csv': 'csv', 'message/rfc822': 'eml',
+    'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg',
+    'image/gif': 'gif'
+  };
+  function attachmentName(att) {
+    if (att.filename) return sanitizeFilename(att.filename);
+    var ext = EXT_BY_TYPE[String(att.mimeType || '').toLowerCase()];
+    return 'attachment' + (ext ? '.' + ext : '');
+  }
+
+  function isCalendar(att) {
+    var t = String(att.mimeType || '').toLowerCase();
+    return t === 'text/calendar' || t === 'application/ics';
+  }
+  function sameContent(a, b) {
+    var x = a.content, y = b.content;
+    if (!x || !y || typeof x === 'string' || typeof y === 'string') return x === y;
+    x = new Uint8Array(x.buffer || x, x.byteOffset || 0, x.byteLength);
+    y = new Uint8Array(y.buffer || y, y.byteOffset || 0, y.byteLength);
+    if (x.length !== y.length) return false;
+    for (var i = 0; i < x.length; i++) if (x[i] !== y[i]) return false;
+    return true;
+  }
+
+  // The attachments worth listing. An invitation from Outlook or Gmail
+  // carries the event twice: as an unnamed text/calendar alternative of
+  // the body (what mail programs show with Accept / Decline) and as a
+  // named .ics attachment. The unnamed copy is left out when a named
+  // calendar attachment has the same content.
+  function listedAttachments(email) {
+    var atts = (email.attachments || []).filter(function (a) { return !a.related; });
+    return atts.filter(function (a) {
+      if (a.filename || !isCalendar(a)) return true;
+      return !atts.some(function (b) { return b !== a && b.filename && isCalendar(b) && sameContent(a, b); });
+    });
+  }
+
   function headerRow(label, value) {
     if (!value) return '';
     return '<div class="row"><span class="label">' + escapeHtml(label) +
@@ -107,7 +148,7 @@
   function saveAttachment(att) {
     if (!att || !att.content) return;
     var b64 = bytesToUrlSafeBase64(att.content);
-    var name = sanitizeFilename(att.filename);
+    var name = attachmentName(att);
     var msg = 'CMD_SAVE|' + name + '|' + b64;
     try {
       if (window.chrome && window.chrome.webview) {
@@ -121,7 +162,7 @@
   }
 
   function attListItem(att, index) {
-    var name = sanitizeFilename(att.filename) || '(unnamed)';
+    var name = attachmentName(att);
     var size = formatSize(attachmentSize(att));
     var meta = att.mimeType || '';
     if (size) meta = meta ? meta + ', ' + size : size;
@@ -130,8 +171,7 @@
            escapeHtml(name) + '</button>' + metaHtml + '</li>';
   }
 
-  function attachmentList(email) {
-    var atts = (email.attachments || []).filter(function (a) { return !a.related; });
+  function attachmentList(atts) {
     if (!atts.length) return '';
     var items = atts.map(attListItem).join('');
     return '<div class="attachments"><h3>Attachments</h3><ul>' + items +
@@ -170,8 +210,8 @@
 
   function renderEmail(email) {
     var header = headerBlock(email);
-    var atts = (email.attachments || []).filter(function (a) { return !a.related; });
-    var attsHtml = attachmentList(email);
+    var atts = listedAttachments(email);
+    var attsHtml = attachmentList(atts);
     document.getElementById('content').innerHTML =
       '<div class="message">' + header + '<div class="body"></div>' + attsHtml + '</div>';
     applyBody(email.html || email.text, !!email.html, email.attachments);
