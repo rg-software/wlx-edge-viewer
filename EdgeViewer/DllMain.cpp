@@ -36,11 +36,12 @@ BOOL APIENTRY DllMain(HINSTANCE hinst, unsigned long reason, void* lpReserved)
 	}
 	else if (reason == DLL_PROCESS_DETACH)
 	{
+		// Copies of viewed documents never outlive the session.
+		RemoveTempFiles();
 		if (to_int(GlobalSettings()["WebView"]["CleanupOnExit"]))
 		{
 			auto userDirFinal = ExpandEnv(to_utf16(GlobalSettings()["WebView"]["UserDir"]));
 			fs::remove_all(fs::path(userDirFinal) / L"EBWebView");
-			RemoveTempFiles();
 		}
 	}
 

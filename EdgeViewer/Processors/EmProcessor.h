@@ -7,6 +7,8 @@ class EmProcessor : public BaseFileProcessor
 {
 public:
 	virtual bool supportsEncodingOverride() const override { return true; }
+	// The loader's "Save" buttons write attachments through the host.
+	unsigned hostCommands() const override { return HostCommand::SaveAttachment; }
 
 private:
 	const std::wstring& cssSection() const override
