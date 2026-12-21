@@ -4,79 +4,68 @@ on:
   push:
     tags: ["v*"]
 
+# Build jobs only read the repository; the release job alone may write.
 permissions:
-  contents: write
+  contents: read
+
+# Every third-party action is pinned to a full commit SHA (tag in the
+# comment), every download to a SHA-256. See docs/reproducible-builds.md.
+env:
+  # Visual Studio 2022 Build Tools 17.14.47, fixed-version bootstrapper
+  # (learn.microsoft.com/visualstudio/releases/2022/release-history).
+  VS_BOOTSTRAPPER_URL: https://download.visualstudio.microsoft.com/download/pr/818333a1-5ddd-4c7f-90ab-8c5c9d9fe944/de480153078779146cadda957cf99c535a54faf6ec23bd7bd8b419de8c55b929/vs_BuildTools.exe
+  VS_BOOTSTRAPPER_SHA256: de480153078779146cadda957cf99c535a54faf6ec23bd7bd8b419de8c55b929
+  # vcpkg = vcpkg.json builtin-baseline; its tool release 2025-01-29
+  # (scripts/vcpkg-tool-metadata.txt at that commit). The Windows
+  # bootstrap script does not check the tool's hash, so it is fetched here.
+  VCPKG_COMMIT: e9c53cd6c198a5c16c2e249ae67f5a73aab84b17
+  VCPKG_TOOL_URL: https://github.com/microsoft/vcpkg-tool/releases/download/2025-01-29/vcpkg.exe
+  VCPKG_TOOL_SHA256: 77394082decb9cc22e986f9f5cd19bf1ddcbf28b6d442b41e2c8b4088e2592d4
 
 jobs:
-  # ── Windows (self-hosted, requires VS 2022 + vcpkg) ─────────────
-  # MSBuild discovers vcpkg via %VCPKG_ROOT% (already exported on the
-  # runner, pointing at the unshallowed clone). The runner must have
-  # the MSBuild vcpkg integration set up.
+  # ── Windows (GitHub-hosted, pinned toolchain) ───────────────────
+  # A fresh VM per run: nothing from an earlier build (vcpkg binary
+  # cache, MSBuild integration, toolchain updates) can reach the
+  # release. The toolchain is installed from the pinned bootstrapper.
   build-windows:
-    runs-on: [self-hosted, Windows]
+    runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      # Sources must keep their committed bytes: raw string literals
+      # (R"(...)") would otherwise embed CRLF and change the binaries.
+      - name: Keep committed line endings
+        run: git config --global core.autocrlf false
 
-      # Capture VCPKG_ROOT from the system env before msvc-dev-cmd
-      # overwrites it with the VS-bundled vcpkg (which is stale and
-      # can't download its MSYS2 tools).
-      - name: Get VCPKG_ROOT
-        id: vcpkg-root
-        shell: pwsh
-        run: echo "value=$env:VCPKG_ROOT" >> $env:GITHUB_OUTPUT
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # The runner has both VS 2022 (v143) and VS 2026 (v145). The project
-      # deliberately pins v143, so force the VS 2022 install; otherwise the
-      # action defaults to the newest version and fails MSB8052.
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          arch: x86
-          vsversion: "2022"
+          python-version: "3.12.10"
 
-      # Write .user.props pointing at the user's vcpkg clone (not the
-      # VS-bundled one). MSBuild reads this to auto-install manifest deps.
-      - name: Set up vcpkg MSBuild integration
-        shell: cmd
-        run: |
-          "%VCPKG_ROOT%\vcpkg.exe" integrate install
-        env:
-          VCPKG_ROOT: ${{ steps.vcpkg-root.outputs.value }}
-
-      - name: Build x86 (Win32) release
-        shell: cmd
-        env:
-          VCPKG_ROOT: ${{ steps.vcpkg-root.outputs.value }}
-        run: msbuild EdgeViewer.sln /t:Build /p:Configuration=Release;Platform=Win32;UseEnv=true
-
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-          vsversion: "2022"
-
-      - name: Build x64 release
-        shell: cmd
-        env:
-          VCPKG_ROOT: ${{ steps.vcpkg-root.outputs.value }}
-        run: msbuild EdgeViewer.sln /t:Build /p:Configuration=Release;Platform=x64;UseEnv=true
-
-      # Copy with PowerShell cmdlets, not robocopy: robocopy returns exit
-      # code 1 on "files copied" which the runner's pwsh wrapper treats as a
-      # step failure (`exit $LASTEXITCODE`) even though the copy succeeded.
-      - name: Package
+      - name: Install pinned Visual Studio 2022 Build Tools
         shell: pwsh
         run: |
-          Remove-Item dist -Recurse -Force -ErrorAction SilentlyContinue
-          New-Item -ItemType Directory -Force -Path dist\release | Out-Null
-          Copy-Item Resources\* dist\release -Recurse -Force
-          Remove-Item dist\release\edgeviewer.ini -ErrorAction SilentlyContinue
-          Copy-Item Resources\edgeviewer.ini dist\release\edgeviewer.ini.sample
-          Copy-Item winbuild\EdgeViewer_Win32_Release\EdgeViewer-Win32.dll dist\release\EdgeViewer.wlx
-          Copy-Item winbuild\EdgeViewer_x64_Release\EdgeViewer-x64.dll dist\release\EdgeViewer.wlx64
+          Invoke-WebRequest $env:VS_BOOTSTRAPPER_URL -OutFile vs_BuildTools.exe
+          if ((Get-FileHash vs_BuildTools.exe -Algorithm SHA256).Hash -ne $env:VS_BOOTSTRAPPER_SHA256) { throw "vs_BuildTools.exe hash mismatch" }
+          $p = Start-Process vs_BuildTools.exe -Wait -PassThru -ArgumentList `
+            "--quiet --wait --norestart --nocache --installPath C:\BuildTools --config `"$PWD\.vsconfig`""
+          if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "Build Tools install failed: $($p.ExitCode)" }
 
-      - uses: actions/upload-artifact@v4
+      - name: Set up pinned vcpkg
+        shell: pwsh
+        run: |
+          git clone --quiet https://github.com/microsoft/vcpkg C:\vcpkg
+          git -C C:\vcpkg checkout --quiet $env:VCPKG_COMMIT
+          Invoke-WebRequest $env:VCPKG_TOOL_URL -OutFile C:\vcpkg\vcpkg.exe
+          if ((Get-FileHash C:\vcpkg\vcpkg.exe -Algorithm SHA256).Hash -ne $env:VCPKG_TOOL_SHA256) { throw "vcpkg.exe hash mismatch" }
+
+      - name: Build and package
+        shell: pwsh
+        run: tools\build-release.ps1 -VsPath C:\BuildTools -VcpkgRoot C:\vcpkg -Out dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-binaries
-          path: dist/release/
+          name: windows-release
+          path: dist/
 
   # ── Linux (GitHub-hosted ubuntu) ─────────────────────────────────
   # The source deliberately keeps a Qt 6.4 API floor (see AGENTS.md),
@@ -87,16 +76,13 @@ jobs:
   #    It is also the only place the `#if QT_VERSION < 6.x` code paths
   #    get compiled, so it must not be dropped.
   #  * build-linux-qt68 — against the official Qt 6.8 LTS via aqtinstall.
-  #    Keeps compiling the `#if QT_VERSION >= 6.8` branches (e.g.
-  #    QWebEnginePage::zoomFactorChanged) that newer dev machines (Qt 6.11)
-  #    exercise; useful for users whose DC runs on Qt >= 6.8.
-  # The configure-time mINI HTTPS fetch (`CMakeLists.txt`
-  # `file(DOWNLOAD)`, TLS_VERIFY ON) needs a CA bundle; the runner has
-  # ca-certificates preinstalled.
+  #    Keeps compiling the `#if QT_VERSION >= 6.8` branches.
+  # The Linux binaries depend on the runner's apt packages and are not
+  # bit-for-bit reproducible; their packaging is (tools/make_release_zip.py).
   build-linux-qt64:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install build dependencies (Qt 6.4.2 from apt)
         run: |
@@ -113,20 +99,25 @@ jobs:
 
       - name: Package
         run: |
-          mkdir -p dist/linux-release
-          cp build/EdgeViewer.wlx64 dist/linux-release/
-          cp -r Resources/assets dist/linux-release/
-          cp Resources/edgeviewer.ini dist/linux-release/edgeviewer.ini.sample
+          mkdir -p dist
+          python3 tools/make_release_zip.py --out "dist/wlx-edge-viewer-${GITHUB_REF_NAME}-Linux-qt64.zip" \
+            --git Resources/assets=assets \
+            --git Resources/edgeviewer.ini=edgeviewer.ini.sample \
+            --file build/EdgeViewer.wlx64=EdgeViewer.wlx64
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux-binaries-qt64
-          path: dist/linux-release/
+          name: linux-release-qt64
+          path: dist/
 
   build-linux-qt68:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12.10"
 
       - name: Install build dependencies
         run: |
@@ -135,9 +126,11 @@ jobs:
             build-essential ninja-build cmake pkg-config \
             libgl1-mesa-dev libxkbcommon-x11-0 libxcb-cursor0
 
+      # aqtinstall and its dependencies are pinned by hash; aqt checks the
+      # Qt archives against the SHA-256 files published on the Qt mirror.
       - name: Install Qt 6.8.3 (linux desktop)
         run: |
-          pip install aqtinstall
+          python -m pip install --require-hashes --no-deps -r tools/aqtinstall-requirements.txt
           python -m aqt install-qt linux desktop 6.8.3 linux_gcc_64 \
             -m qtwebengine qtwebchannel qtpositioning qt5compat -O "$HOME/Qt"
 
@@ -149,36 +142,36 @@ jobs:
 
       - name: Package
         run: |
-          mkdir -p dist/linux-release
-          cp build/EdgeViewer.wlx64 dist/linux-release/
-          cp -r Resources/assets dist/linux-release/
-          cp Resources/edgeviewer.ini dist/linux-release/edgeviewer.ini.sample
+          mkdir -p dist
+          python tools/make_release_zip.py --out "dist/wlx-edge-viewer-${GITHUB_REF_NAME}-Linux-qt68.zip" \
+            --git Resources/assets=assets \
+            --git Resources/edgeviewer.ini=edgeviewer.ini.sample \
+            --file build/EdgeViewer.wlx64=EdgeViewer.wlx64
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux-binaries-qt68
-          path: dist/linux-release/
+          name: linux-release-qt68
+          path: dist/
 
   # ── Create GitHub Release ────────────────────────────────────────
   release:
     needs: [build-windows, build-linux-qt64, build-linux-qt68]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       # Need full history + tags to diff commits between the previous and
       # current release tags for the summary.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: artifacts/
+          merge-multiple: true
 
-      # Build a human summary from the commit log between the previous tag and
-      # this one, grouped by conventional-commit prefix into bold sections
-      # (no emoji). This repo lands changes as direct commits to master (no
-      # PRs), so GitHub's label-based auto-changer cannot categorize anything.
       - name: Generate release notes
         id: notes
         shell: bash
@@ -217,22 +210,17 @@ jobs:
           sed -i '/./,$!d' notes.md
           wc -l notes.md
 
-      - name: Package release zips
+      - name: Checksums
         run: |
-          TAG="${{ github.ref_name }}"
           cd artifacts
-          cd windows-binaries
-          zip -r ../wlx-edge-viewer-${TAG}-Windows.zip .
-          cd ../linux-binaries-qt64
-          zip -r ../wlx-edge-viewer-${TAG}-Linux-qt64.zip .
-          cd ../linux-binaries-qt68
-          zip -r ../wlx-edge-viewer-${TAG}-Linux-qt68.zip .
+          sha256sum *.zip > SHA256SUMS
+          cat SHA256SUMS buildinfo.txt
 
       - name: Create release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           body_path: notes.md
           files: |
-            artifacts/wlx-edge-viewer-${{ github.ref_name }}-Windows.zip
-            artifacts/wlx-edge-viewer-${{ github.ref_name }}-Linux-qt64.zip
-            artifacts/wlx-edge-viewer-${{ github.ref_name }}-Linux-qt68.zip
+            artifacts/*.zip
+            artifacts/SHA256SUMS
+            artifacts/buildinfo.txt
