@@ -164,6 +164,17 @@ bool IsNetworkPath(const fs::path&)
 {
 	return false;
 }
+//------------------------------------------------------------------------
+// No MAX_PATH limit to work around on Linux.
+fs::path ForFileApi(const fs::path& path)
+{
+	return path;
+}
+//------------------------------------------------------------------------
+bool NeedsHostSideServing(const fs::path&)
+{
+	return false;
+}
 
 //------------------------------------------------------------------------
 // GenTempFile: copy `path` to a temp file with the requested extension.

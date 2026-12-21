@@ -11,9 +11,9 @@
 bool BaseFileProcessor::InitPath(const std::filesystem::path& path)
 {
 	mPath = GetPhysicalPath(path);
-	if (!std::filesystem::exists(mPath))
+	if (!std::filesystem::exists(ForFileApi(mPath)))
 		return false;
-	if (!std::filesystem::is_regular_file(mPath))
+	if (!std::filesystem::is_regular_file(ForFileApi(mPath)))
 		return false;
 	return isType(path.extension(), to_utf8(cssSection()));
 }
@@ -21,7 +21,8 @@ bool BaseFileProcessor::InitPath(const std::filesystem::path& path)
 //------------------------------------------------------------------------
 void BaseFileProcessor::OpenIn(IWebView& webView) const
 {
-	mapDomains(webView, mPath.root_path());
+	const auto root = documentRoot(mPath.parent_path());
+	mapDomains(webView, root);
 
 	// Read the loader HTML template (UTF-8 file on disk).
 	const auto loaderTpl = ReadFile(assetsPath() / loaderDirectory() / L"loader.html");
@@ -31,7 +32,7 @@ void BaseFileProcessor::OpenIn(IWebView& webView) const
 	// detect_charset).
 	std::vector<uint8_t> fileBytes;
 	{
-		std::ifstream f(mPath, std::ios::binary);
+		std::ifstream f(ForFileApi(mPath), std::ios::binary);
 		if (!f.good())
 			return;
 		f.seekg(0, std::ios::end);
@@ -74,8 +75,8 @@ void BaseFileProcessor::OpenIn(IWebView& webView) const
 	// viewer's FitToScreen __SCREEN_CLASS__ / __IS_FULSCREEN__) are
 	// appended via extraPlaceholders().
 	auto pairs = std::vector<WStrPair>{
-		{ filenamePlaceholder(), urlPathW(mPath.relative_path()) },
-		{ L"__BASE_URL__",       urlPathW(mPath.relative_path().parent_path()) },
+		{ filenamePlaceholder(), rootUrlPathW(mPath, root) },
+		{ L"__BASE_URL__",       rootUrlPathW(mPath.parent_path(), root) },
 		{ L"__CSS_NAME__",       to_utf16(cssFile) },
 		{ L"__HLJS_CSS__",       to_utf16(hljsCss) },
 		{ L"__IS_DARK__",        gs_IsDarkMode ? L"true" : L"false" },
@@ -95,7 +96,7 @@ void BaseFileProcessor::OpenIn(IWebView& webView) const
 	// REAL share directory (issue #77). Linux needs no rewrite (ev:// serves all
 	// files host-side and WebEngine gets http:// rewritten in NavigateToString).
 #ifdef _WIN32
-	if (IsNetworkPath(mPath))
+	if (NeedsHostSideServing(mPath))
 		loader = ReplaceAll(loader, L"http://local.example", L"evh://local.example");
 #endif
 

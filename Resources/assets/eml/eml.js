@@ -153,8 +153,9 @@
   function applyBody(html, isHtml, attachments) {
     var bodyInner;
     if (html) {
+      // HTML bodies are sanitised: an e-mail must not run script here.
       bodyInner = isHtml
-        ? inlineCidImages(String(html), attachments)
+        ? evSanitize(inlineCidImages(String(html), attachments))
         : '<div class="text-body">' + escapeHtml(html) + '</div>';
     } else {
       bodyInner = '';

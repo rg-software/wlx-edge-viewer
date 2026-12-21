@@ -11,6 +11,9 @@
 class MdProcessor : public BaseFileProcessor
 {
 public:
+	// In-viewer cross-file navigation reads linked files through the host.
+	unsigned hostCommands() const override { return HostCommand::ReadFile; }
+
 	bool InitPath(const std::filesystem::path& path) override
 	{
 		if (isBinaryFile(path))
@@ -21,7 +24,7 @@ public:
 private:
 	static bool isBinaryFile(const std::filesystem::path& path)
 	{
-		std::ifstream f(path, std::ios::binary);
+		std::ifstream f(ForFileApi(path), std::ios::binary);
 		if (!f)
 			return false;
 		unsigned char buf[8192];

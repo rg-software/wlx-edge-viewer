@@ -36,11 +36,12 @@ BOOL APIENTRY DllMain(HINSTANCE hinst, unsigned long reason, void* lpReserved)
 	}
 	else if (reason == DLL_PROCESS_DETACH)
 	{
+		// Copies of viewed documents never outlive the session.
+		RemoveTempFiles();
 		if (to_int(GlobalSettings()["WebView"]["CleanupOnExit"]))
 		{
 			auto userDirFinal = ExpandEnv(to_utf16(GlobalSettings()["WebView"]["UserDir"]));
 			fs::remove_all(fs::path(userDirFinal) / L"EBWebView");
-			RemoveTempFiles();
 		}
 	}
 
@@ -69,7 +70,7 @@ HWND __stdcall ListLoadW(HWND ParentWin, const wchar_t* FileToLoad, int ShowFlag
 		return nullptr;
 
 	std::error_code ec;
-	if (!std::filesystem::exists(FileToLoad, ec) || ec)
+	if (!std::filesystem::exists(ForFileApi(FileToLoad), ec) || ec)
 		return nullptr;
 
 	auto processor = gsProcRegistry().FindProcessor(FileToLoad);
@@ -127,7 +128,7 @@ int __stdcall ListLoadNextW(HWND ParentWin, HWND ListWin, const wchar_t* FileToL
 		return LISTPLUGIN_ERROR;
 
 	std::error_code ec;
-	if (!std::filesystem::exists(FileToLoad, ec) || ec)
+	if (!std::filesystem::exists(ForFileApi(FileToLoad), ec) || ec)
 		return LISTPLUGIN_ERROR;
 
 	if (!gsProcRegistry().FindProcessor(FileToLoad))

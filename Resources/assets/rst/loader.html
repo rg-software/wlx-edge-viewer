@@ -5,6 +5,8 @@
     <link rel="stylesheet" href="http://assets.example/rst/__CSS_NAME__">
     <link rel="stylesheet" href="http://assets.example/highlight_js/__HLJS_CSS__">
     <link rel="stylesheet" href="http://assets.example/katex/katex.min.css">
+    <script src="http://assets.example/dompurify/purify.min.js"></script>
+    <script src="http://assets.example/sanitize.js"></script>
     <script src="http://assets.example/detect-charset.js"></script>
     <script src="http://assets.example/rst/rst-compiler.bundle.min.js"></script>
     <script src="http://assets.example/highlight_js/highlight.min.js"></script>
@@ -160,7 +162,7 @@
           const text = decoder.decode(t);
           const content = document.getElementById('content');
           const out = rstCompile(text);
-          content.innerHTML = out.body;
+          content.innerHTML = evSanitize(out.body);
           applyLanguages(content, codeLanguages(text));
           try { hljs.highlightAll(); } catch (err) { console.log("highlight.js error:", err); }
           window.scrollTo(0, 0);
@@ -254,7 +256,7 @@
         const text = decoder.decode(t);
         const content = document.getElementById('content');
         const out = rstCompile(text);
-        content.innerHTML = out.body;
+        content.innerHTML = evSanitize(out.body);
         applyLanguages(content, codeLanguages(text));
 
         // ---- highlight.js ----

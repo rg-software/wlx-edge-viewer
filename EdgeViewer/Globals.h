@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -109,9 +110,20 @@ std::string ReadFile(const fs::path& path);
 // the folder picker is per-OS (see Platform.h::PickFolder).
 std::vector<uint8_t> DecodeBase64UrlSafe(const std::string& in);
 std::wstring SanitizeAttachmentName(const std::wstring& name);
-// Returns true on success, false on failure (empty folder or write error).
-bool SaveAttachmentToFolder(const std::wstring& folder, const std::wstring& filename,
-                            std::vector<uint8_t>& bytes);
+// Writes the attachment under its sanitized name, or "name (2).ext" etc.
+// when that file exists (an attachment never replaces a file), and marks
+// it as coming from the internet (Windows Mark of the Web, see
+// MarkAsFromInternet). Returns the path written, or nullopt on failure
+// (empty folder or write error).
+std::optional<std::filesystem::path> SaveAttachmentToFolder(const std::wstring& folder, const std::wstring& filename,
+                                                            std::vector<uint8_t>& bytes);
+// The Zone.Identifier stream content for a file from the internet zone.
+std::string ZoneIdentifierInternet();
+// Windows: write ZoneIdentifierInternet() to `path`:Zone.Identifier, so
+// SmartScreen, Office Protected View and the "blocked" file property
+// treat a saved attachment like a download. Returns false where the file
+// system has no alternate streams (FAT, some NAS shares). Elsewhere: no-op.
+bool MarkAsFromInternet(const std::filesystem::path& path);
 // Build the JS that reports a CMD_SAVE result back to the EML loader via
 // the loader-registered `window.__emlSaveResult(status, message)` callback.
 // The `&&` guard makes it a no-op when the callback is absent. status is

@@ -1,6 +1,7 @@
 #include "WebView2Backend.h"
 #include "Globals.h"
 #include "CharsetOverride.h"
+#include "WebPolicy.h"
 
 #include <wrl.h>
 #include <shlwapi.h>
@@ -125,14 +126,12 @@ void WebView2Backend::NavigateToString(const std::wstring& html,
 	constexpr std::size_t kMaxInlineWchar = 1'000'000;
 	if (html.size() > kMaxInlineWchar)
 	{
-		wchar_t tempDir[MAX_PATH];
-		wchar_t tempFile[MAX_PATH];
-		if (GetTempPathW(MAX_PATH, tempDir) && GetTempFileNameW(tempDir, L"evw", 0, tempFile))
+		// A folder of its own (NewTempFolder): the virtual host below
+		// serves that folder, so the page can read nothing else in %TEMP%.
+		const auto folder = NewTempFolder();
+		if (!folder.empty())
 		{
-			std::wstring tmpPath = tempFile;
-			tmpPath += L".html";
-			MoveFileW(tempFile, tmpPath.c_str());
-
+			const auto tmpPath = folder / L"page.html";
 			std::ofstream out(tmpPath, std::ios::binary | std::ios::trunc);
 			if (out)
 			{
@@ -143,16 +142,13 @@ void WebView2Backend::NavigateToString(const std::wstring& html,
 				{
 					// Host name is per-backend (each lister window owns its
 					// own ICoreWebView2), so reuse a fixed synthetic name.
-					auto folder = fs::path(tmpPath).parent_path();
+					// The folder is removed at unload (RemoveTempFiles).
 					auto webview23 = mWebView.try_query<ICoreWebView2_3>();
 					webview23->SetVirtualHostNameToFolderMapping(
 						L"lister.example", folder.c_str(),
 						COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
 
-					std::wstring uri = L"http://lister.example/" + fs::path(tmpPath).filename().wstring();
-					mWebView->Navigate(uri.c_str());
-
-					gs_tempFiles.push_back(tmpPath);
+					mWebView->Navigate(L"http://lister.example/page.html");
 					return;
 				}
 			}
@@ -270,18 +266,20 @@ bool WebView2Backend::ResolveEvhFilePath(const wchar_t* uri, std::filesystem::pa
 		folder = it->second;
 	}
 
+	// The query and fragment are not part of the file name.
+	escapedPath = escapedPath.substr(0, escapedPath.find_first_of(L"?#"));
+
 	std::wstring rel;
 	if (!UrlDecodeInto(rel, escapedPath))
 		return false;
 
-	// Basic containment: the decoded relative path must not escape the folder.
-	const std::wstring foldLower = [&] { std::wstring s = folder.wstring(); for (auto& c : s) c = static_cast<wchar_t>(std::towlower(c)); return s; }();
-	const std::filesystem::path filePath = folder / rel;
-	const std::wstring fileLower = [&] { std::wstring s = filePath.wstring(); for (auto& c : s) c = static_cast<wchar_t>(std::towlower(c)); return s; }();
-	if (foldLower.empty() || fileLower.rfind(foldLower, 0) != 0)
+	// Containment: no "..", drive, stream or UNC form may leave the folder
+	// (a string-prefix test on the joined path let "..\..\" through).
+	const auto filePath = ResolveBelowFolder(folder, rel);
+	if (!filePath)
 		return false;
 
-	outPath = filePath;
+	outPath = *filePath;
 	return true;
 }
 
@@ -301,7 +299,7 @@ bool WebView2Backend::BuildForcedHtmlResponse(
 		return false;
 
 	// Read the file into memory and wrap it in a stream for the response.
-	std::ifstream f(filePath, std::ios::binary);
+	std::ifstream f(ForFileApi(filePath), std::ios::binary);
 	if (!f)
 		return false;
 	std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
@@ -341,6 +339,30 @@ std::wstring ToBase64NoWrap(const std::vector<uint8_t>& bytes)
 }
 } // namespace
 //------------------------------------------------------------------------
+// The file types in-viewer cross-file navigation opens: the extensions
+// configured for Markdown and RST.
+bool WebView2Backend::IsCrossFileNavigationTarget(const std::filesystem::path& path)
+{
+	std::wstring ext = path.extension().wstring();
+	if (ext.size() < 2)
+		return false;
+	for (auto& c : ext)
+		c = static_cast<wchar_t>(std::towupper(c));
+	for (const char* section : { "Markdown", "RST" })
+	{
+		std::istringstream list(GlobalSettings()["Extensions"][section]);
+		for (std::string item; std::getline(list, item, ',');)
+		{
+			std::wstring wanted = L"." + to_utf16(item);
+			for (auto& c : wanted)
+				c = static_cast<wchar_t>(std::towupper(c));
+			if (wanted == ext)
+				return true;
+		}
+	}
+	return false;
+}
+//------------------------------------------------------------------------
 // Issue #86 (Option B): serve a page-requested host-side read
 // (CMD_READFILE|<id>|<url>) for in-viewer cross-file navigation on
 // network shares. Replies with window.__evHostReadDone(<id>, '<base64>')
@@ -358,9 +380,11 @@ void WebView2Backend::ServeHostFileRead(const std::wstring& reqId, const std::ws
 	bool ok = false;
 	std::vector<uint8_t> bytes;
 	std::filesystem::path filePath;
-	if (ResolveEvhFilePath(url.c_str(), filePath))
+	// Only documents the Markdown/RST loaders navigate to, not any file of
+	// the folder: the reply hands the bytes to page script.
+	if (ResolveEvhFilePath(url.c_str(), filePath) && IsCrossFileNavigationTarget(filePath))
 	{
-		std::ifstream f(filePath, std::ios::binary);
+		std::ifstream f(ForFileApi(filePath), std::ios::binary);
 		if (f)
 		{
 			bytes.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());

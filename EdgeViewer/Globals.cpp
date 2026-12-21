@@ -1,5 +1,6 @@
 #include "Globals.h"
 #include "Platform.h"
+#include "WebPolicy.h"
 
 #include <fstream>
 #include <sstream>
@@ -61,8 +62,12 @@ std::wstring ReplaceAll(const std::wstring& in, const std::wstring& from, const 
 //------------------------------------------------------------------------
 void RemoveTempFiles()
 {
+    // Runs at unload: a file still open or already gone must not throw.
+    // An entry may be a folder (NewTempFolder).
+    std::error_code ec;
     for (const auto& path : gs_tempFiles)
-        fs::remove(path);
+        fs::remove_all(path, ec);
+    gs_tempFiles.clear();
 }
 //------------------------------------------------------------------------
 namespace
@@ -151,9 +156,20 @@ mINI::INIStructure& GlobalSettings()
     return ini;
 }
 //------------------------------------------------------------------------
+std::wstring ExtendedLengthForm(const std::wstring& absolute, size_t limit)
+{
+	if (absolute.size() < limit || absolute.starts_with(L"\\\\?\\") || absolute.starts_with(L"\\\\.\\"))
+		return absolute;
+	if (absolute.starts_with(L"\\\\"))                 // \\server\share\...
+		return L"\\\\?\\UNC\\" + absolute.substr(2);
+	if (absolute.size() >= 3 && absolute[1] == L':' && absolute[2] == L'\\')
+		return L"\\\\?\\" + absolute;               // C:\...
+	return absolute;
+}
+//------------------------------------------------------------------------
 std::string ReadFile(const fs::path& path)  // presumed to be utf-8
 {
-    std::ifstream t(path);
+    std::ifstream t(ForFileApi(path));
     std::stringstream buffer;
     buffer << t.rdbuf();
     return buffer.str();
@@ -200,12 +216,15 @@ std::wstring SanitizeAttachmentName(const std::wstring& name)
 	for (size_t i = 0; i < out.size(); ++i)
 	{
 		wchar_t c = out[i];
-		if (c == L'|' || c == L'\"' || c == L'\r' || c == L'\n' || c == L'\t' ||
+		if (c < 0x20 || c == L'|' || c == L'\"' ||
 		    c == L'\\' || c == L'/' || c == L':' || c == L'*' || c == L'?' ||
 		    c == L'<' || c == L'>')
 			out[i] = L'_';
 	}
-	return out.empty() ? L"attachment" : out;
+	if (out.empty())
+		return L"attachment";
+	// "CON.txt" would be the console device, not a file.
+	return IsReservedDeviceName(out) ? L"_" + out : out;
 }
 //------------------------------------------------------------------------
 // Build the JS that reports a save result to the loader's
@@ -237,20 +256,60 @@ std::wstring BuildSaveResultScript(const std::wstring& status, const std::wstrin
 	return script;
 }
 //------------------------------------------------------------------------
+std::string ZoneIdentifierInternet()
+{
+	return "[ZoneTransfer]\r\nZoneId=3\r\n";
+}
+//------------------------------------------------------------------------
+bool MarkAsFromInternet(const fs::path& path)
+{
+#ifdef _WIN32
+	fs::path stream = ForFileApi(path);
+	stream += L":Zone.Identifier";
+	std::ofstream zone(stream, std::ios::binary | std::ios::trunc);
+	if (!zone)
+		return false;
+	zone << ZoneIdentifierInternet();
+	return zone.good();
+#else
+	(void)path;
+	return true;
+#endif
+}
+//------------------------------------------------------------------------
 // Write `bytes` to `<folder>/<filename>`, sanitizing the name first.
-bool SaveAttachmentToFolder(const std::wstring& folder, const std::wstring& filename,
-                            std::vector<uint8_t>& bytes)
+std::optional<fs::path> SaveAttachmentToFolder(const std::wstring& folder, const std::wstring& filename,
+                                               std::vector<uint8_t>& bytes)
 {
 	std::wstring safeName = SanitizeAttachmentName(filename);
 	if (folder.empty() || safeName.empty())
-		return false;
+		return std::nullopt;
 
-	fs::path target = fs::path(folder) / safeName;
-	std::ofstream out(target, std::ios::binary | std::ios::trunc);
-	if (!out)
-		return false;
-	out.write(reinterpret_cast<const char*>(bytes.data()),
-	          static_cast<std::streamsize>(bytes.size()));
-	return out.good();
+	// Never replace an existing file: the name comes from the e-mail.
+	const fs::path wanted = fs::path(folder) / safeName;
+	fs::path target = wanted;
+	for (int n = 2;; ++n)
+	{
+		std::error_code ec;
+		if (!fs::exists(ForFileApi(target), ec) && !ec)
+			break;
+		if (ec || n > 999)
+			return std::nullopt;
+		target = wanted.parent_path() /
+			(wanted.stem().wstring() + L" (" + std::to_wstring(n) + L")" + wanted.extension().wstring());
+	}
+
+	{
+		std::ofstream out(ForFileApi(target), std::ios::binary | std::ios::trunc);
+		if (!out)
+			return std::nullopt;
+		out.write(reinterpret_cast<const char*>(bytes.data()),
+		          static_cast<std::streamsize>(bytes.size()));
+		if (!out.good())
+			return std::nullopt;
+	}
+	// Best effort: a share without alternate streams still gets the file.
+	MarkAsFromInternet(target);
+	return target;
 }
 //------------------------------------------------------------------------

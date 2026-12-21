@@ -40,19 +40,20 @@ bool IsForcedHtmlExt(const std::filesystem::path& ext)
 bool HtmlProcessor::InitPath(const std::filesystem::path& path)
 {
 	mPath = GetPhysicalPath(path);
-	if (!std::filesystem::exists(mPath))
+	if (!std::filesystem::exists(ForFileApi(mPath)))
 		return false;
-	if (!std::filesystem::is_regular_file(mPath))
+	if (!std::filesystem::is_regular_file(ForFileApi(mPath)))
 		return false;
 	return isType(path.extension(), "HTML");
 }
 //------------------------------------------------------------------------
 void HtmlProcessor::OpenIn(IWebView& webView) const
 {
-	if (!std::filesystem::exists(mPath) || !std::filesystem::is_regular_file(mPath))
+	if (!std::filesystem::exists(ForFileApi(mPath)) || !std::filesystem::is_regular_file(ForFileApi(mPath)))
 		return;
 
-	mapDomains(webView, mPath.root_path());
+	const auto root = documentRoot(mPath.parent_path());
+	mapDomains(webView, root);
 
 	// The default HTML render is a REAL navigation to the local.example
 	// virtual host (mirroring OtherProcessor), so the engine fetches the
@@ -68,7 +69,7 @@ void HtmlProcessor::OpenIn(IWebView& webView) const
 	// it must be registered BEFORE navigation to survive into the load).
 	std::vector<uint8_t> fileBytes;
 	{
-		std::ifstream f(mPath, std::ios::binary);
+		std::ifstream f(ForFileApi(mPath), std::ios::binary);
 		if (f.good())
 		{
 			f.seekg(0, std::ios::end);
@@ -105,7 +106,7 @@ void HtmlProcessor::OpenIn(IWebView& webView) const
 	// like a forced .xml/.xhtml file. Relative subresources then resolve
 	// against the real share directory (issue #77).
 #ifdef _WIN32
-	const bool network = IsNetworkPath(mPath);
+	const bool network = NeedsHostSideServing(mPath);
 	const std::wstring scheme = (forced || network) ? L"evh://local.example/" : L"http://local.example/";
 #else
 	const std::wstring scheme = L"http://local.example/";
@@ -115,14 +116,14 @@ void HtmlProcessor::OpenIn(IWebView& webView) const
 	// re-decode (embedded re-render) can resolve relative subresources
 	// through the same host mapping (see IWebView::SetHtmlBaseHref).
 	{
-		auto dirUrl = urlPath(mPath.relative_path().parent_path());
+		auto dirUrl = rootUrlPath(mPath.parent_path(), root);
 		std::string base = to_utf8(scheme) + dirUrl;
 		if (!base.empty() && base.back() != '/')
 			base += '/';
 		webView.SetHtmlBaseHref(base);
 	}
 
-	auto urlNoHost = urlPath(mPath.relative_path());
+	auto urlNoHost = rootUrlPath(mPath, root);
 	auto urlFull = to_utf16(urlNoHost);
 	std::wstring nav = scheme + urlFull;
 	webView.Navigate(nav.c_str());

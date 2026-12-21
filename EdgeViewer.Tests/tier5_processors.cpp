@@ -482,3 +482,26 @@ TEST_CASE("LoadAndOpen declines missing files without touching the view", "[t5][
 	REQUIRE(gsProcRegistry().LoadAndOpen(f, webView));
 	REQUIRE(webView.navigateToStringHtml.size() == 1);
 }
+
+TEST_CASE("Every file type is recognised below a path longer than MAX_PATH", "[t5]")
+{
+	// Total Commander passes long paths without the \\?\ prefix; a check
+	// that skips ForFileApi fails there, and Total Commander then hands
+	// the file to the next Lister plugin.
+	TempDir td;
+	fs::path dir = td.path();
+	while (dir.native().size() < 300)
+		dir /= std::wstring(40, L'd');
+	REQUIRE(fs::create_directories(ForFileApi(dir)));
+	for (const wchar_t* name : { L"a.md", L"a.html", L"a.pdf", L"a.url", L"a.eml", L"a.mht", L"a.png", L"a.adoc" })
+	{
+		const fs::path f = dir / name;
+		REQUIRE(f.native().size() > MAX_PATH);
+		std::ofstream(ForFileApi(f)) << (std::wstring(name) == L"a.url" ? "[InternetShortcut]\nURL=https://example.org/\n" : "x\n");
+		INFO(to_utf8(f.filename().wstring()));
+		REQUIRE(gsProcRegistry().FindProcessor(f) != nullptr);
+	}
+	REQUIRE(gsProcRegistry().FindProcessor(dir) != nullptr);
+	std::error_code ec;
+	fs::remove_all(ForFileApi(td.path()), ec);
+}

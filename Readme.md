@@ -24,6 +24,8 @@ The plugin is tested under Windows 10/11 (WebView2 runtime required) and Linux d
 | `.url` internet shortcuts | navigates to the target page |
 | Everything else (incl. PDF) | loaded directly by the web engine (Chromium's built-in PDF viewer handles PDF) |
 
+Markdown, AsciiDoc, reStructuredText, MHT and HTML e-mail bodies are rendered to HTML and passed through [DOMPurify](https://github.com/cure53/DOMPurify) before they are shown, so a viewed file cannot run script in the viewer. Pages viewed as HTML files run their own scripts as before.
+
 Configuration files are processed with [mINI](https://github.com/pulzed/mINI).
 
 ## Setup
@@ -52,7 +54,8 @@ Highlights:
 - `[WebView] BrowserExecutableX86Folder` / `BrowserExecutableX64Folder`: use a specific WebView2 Runtime instead of the installed one.
 - `[WebView] CleanupOnExit`: remove the browser cache directory and temp files when the plugin unloads (Windows).
 - `[WebView] KeepZoom`: remember the zoom factor per format across files.
-- `[WebView] OfflineMode`: every request that does not resolve to plugin-local content (e.g., remote images and styles) is blocked before any network access.
+- `[WebView] DocumentRoot`: what a viewed document may load from disk. `folder` (default) serves its own folder and the folders below it; `drive` serves the whole drive, for pages that link into parent folders (`../img.png`), and lets them read any file on that drive.
+- `[WebView] OfflineMode`: every request that does not resolve to plugin-local content (e.g., remote images and styles) is blocked before any network access. On Windows this also covers pop-up windows, navigations, DNS lookups, WebSocket and WebRTC traffic, external protocol handlers (`mailto:` etc.) and SmartScreen URL reputation checks.
 - `[Extensions] ForcedHtmlExt`: extensions whose content should be treated as HTML even when their extension says otherwise (e.g., `xml`, `xhtml`).
 - `[QuickView] PassTabToTC`: in quick view (`Ctrl+Q`), `Tab` is forwarded to Total Commander for panel switching instead of cycling page links. The standalone F3 lister always keeps in-page `Tab` navigation.
 

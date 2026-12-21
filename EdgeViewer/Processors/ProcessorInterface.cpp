@@ -161,6 +161,29 @@ std::filesystem::path ProcessorInterface::assetsPath() const
 	return std::filesystem::path(GetModulePath()) / L"assets";
 }
 //------------------------------------------------------------------------
+std::filesystem::path ProcessorInterface::documentRoot(const std::filesystem::path& folder) const
+{
+	std::string mode = GlobalSettings()["WebView"]["DocumentRoot"];
+	std::transform(mode.begin(), mode.end(), mode.begin(),
+		[](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+	if (mode == "drive")
+		return folder.root_path();
+	return folder;
+}
+//------------------------------------------------------------------------
+std::wstring ProcessorInterface::rootUrlPathW(const std::filesystem::path& path, const std::filesystem::path& root) const
+{
+	const auto rel = path.lexically_relative(root);
+	if (rel.empty() || rel == L".")
+		return L".";
+	return urlPathW(rel);
+}
+//------------------------------------------------------------------------
+std::string ProcessorInterface::rootUrlPath(const std::filesystem::path& path, const std::filesystem::path& root) const
+{
+	return to_utf8(rootUrlPathW(path, root));
+}
+//------------------------------------------------------------------------
 void ProcessorInterface::mapDomains(IWebView& webView, const std::filesystem::path& rootPath) const
 {
 	webView.RegisterVirtualHost(L"assets.example", assetsPath());
