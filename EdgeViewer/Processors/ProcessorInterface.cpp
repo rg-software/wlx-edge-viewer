@@ -14,25 +14,6 @@
 //------------------------------------------------------------------------
 namespace
 {
-// Cross-platform percent-encoder (RFC 3986 unreserved set + a few reserved
-// characters that are safe in our use). Replaces the wininet UrlEscapeW call.
-bool isUnreservedUrlChar(wchar_t ch)
-{
-	if (ch >= L'A' && ch <= L'Z') return true;
-	if (ch >= L'a' && ch <= L'z') return true;
-	if (ch >= L'0' && ch <= L'9') return true;
-	switch (ch)
-	{
-		case L'-': case L'_': case L'.': case L'~':
-		case L'/': case L':': case L'@': case L'!':
-		case L'$': case L'&': case L'\'': case L'(':
-		case L')': case L'*': case L'+': case L',':
-		case L';': case L'=': case L'?':
-			return true;
-	}
-	return false;
-}
-
 // Cross-platform case-insensitive wide-string compare (replaces the
 // Win32-only _wcsicmp).
 int wcsicmp(const std::wstring& a, const std::wstring& b)
@@ -61,14 +42,17 @@ std::wstring percentEncode(const std::wstring& in)
 	out.reserve(utf8.size() * 3);
 	for (unsigned char c : utf8)
 	{
+		// '&', '\'' and '?' are encoded too: the loaders put the result
+		// into HTML attributes and JavaScript strings as it is, where
+		// "&amp;" in a file name would become '&' and a '?' would start a
+		// query.
 		if ((c >= 'A' && c <= 'Z') ||
 		    (c >= 'a' && c <= 'z') ||
 		    (c >= '0' && c <= '9') ||
 		    c == '-' || c == '_' || c == '.' || c == '~' ||
 		    c == '/' || c == ':' || c == '@' || c == '!' ||
-		    c == '$' || c == '&' || c == '\'' || c == '(' ||
-		    c == ')' || c == '*' || c == '+' || c == ',' ||
-		    c == ';' || c == '=' || c == '?')
+		    c == '$' || c == '(' || c == ')' || c == '*' ||
+		    c == '+' || c == ',' || c == ';' || c == '=')
 		{
 			out += static_cast<wchar_t>(c);
 		}
