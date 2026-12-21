@@ -47,7 +47,7 @@
           const decoder = new TextDecoder(detect_charset(new Uint8Array(t)));
 
           marked.use({
-            extensions: [markdownAlertExtension],
+            extensions: [markdownAlertExtension, markdownMathExtension],
             renderer: customRenderer
           });
           // Footnotes [^1]. marked.use() is global, so _mdNavigate() gets them too.
