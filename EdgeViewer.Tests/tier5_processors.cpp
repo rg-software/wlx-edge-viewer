@@ -87,6 +87,24 @@ TEST_CASE("MdProcessor::OpenIn calls RegisterVirtualHost then NavigateToString",
 	// in Total Commander.
 }
 
+// urlPathW is protected: a processor that only exposes it.
+struct UrlPathProbe : ProcessorInterface
+{
+	bool InitPath(const std::filesystem::path&) override { return false; }
+	void OpenIn(IWebView&) const override {}
+	using ProcessorInterface::urlPathW;
+};
+
+TEST_CASE("urlPathW percent-encodes '&', '\'' and '?'", "[t5]")
+{
+	// The loaders put the result into HTML attributes and JavaScript
+	// strings as it is: "a&amp;b" would reach the engine as "a&b", and a
+	// '?' would start a query.
+	UrlPathProbe p;
+	REQUIRE(p.urlPathW(L"dir/a&amp;b 'c'?.md") == L"dir/a%26amp;b%20%27c%27%3F.md");
+	REQUIRE(p.urlPathW(L"x#1/y(2)+z=3.md") == L"x%231/y(2)+z=3.md");
+}
+
 TEST_CASE("Pre-fetched base64 does not introduce JS syntax error", "[t5][smoke]")
 {
 	// Base64 output ends in '=' padding characters. If the loader reads
