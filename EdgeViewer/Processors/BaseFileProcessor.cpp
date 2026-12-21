@@ -21,7 +21,8 @@ bool BaseFileProcessor::InitPath(const std::filesystem::path& path)
 //------------------------------------------------------------------------
 void BaseFileProcessor::OpenIn(IWebView& webView) const
 {
-	mapDomains(webView, mPath.root_path());
+	const auto root = documentRoot(mPath.parent_path());
+	mapDomains(webView, root);
 
 	// Read the loader HTML template (UTF-8 file on disk).
 	const auto loaderTpl = ReadFile(assetsPath() / loaderDirectory() / L"loader.html");
@@ -74,8 +75,8 @@ void BaseFileProcessor::OpenIn(IWebView& webView) const
 	// viewer's FitToScreen __SCREEN_CLASS__ / __IS_FULSCREEN__) are
 	// appended via extraPlaceholders().
 	auto pairs = std::vector<WStrPair>{
-		{ filenamePlaceholder(), urlPathW(mPath.relative_path()) },
-		{ L"__BASE_URL__",       urlPathW(mPath.relative_path().parent_path()) },
+		{ filenamePlaceholder(), rootUrlPathW(mPath, root) },
+		{ L"__BASE_URL__",       rootUrlPathW(mPath.parent_path(), root) },
 		{ L"__CSS_NAME__",       to_utf16(cssFile) },
 		{ L"__HLJS_CSS__",       to_utf16(hljsCss) },
 		{ L"__IS_DARK__",        gs_IsDarkMode ? L"true" : L"false" },

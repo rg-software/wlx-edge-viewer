@@ -1,5 +1,6 @@
 #include "Platform.h"
 #include "Globals.h"
+#include "WebPolicy.h"
 
 #include <windows.h>
 #include <shlwapi.h>
@@ -62,6 +63,26 @@ bool IsNetworkPath(const fs::path& path)
 	if (s.starts_with(L"\\\\?\\"))
 		s = s.substr(4);                            // \\?\C:\... -> C:\...
 	return s.starts_with(L"\\\\");
+}
+//------------------------------------------------------------------------
+fs::path NewTempFolder()
+{
+    // A version 4 GUID comes from the system's cryptographic random number
+    // generator. CreateDirectoryW fails on an existing folder, so a folder
+    // planted under a guessed name is never used.
+    GUID g{};
+    wchar_t tempPath[MAX_PATH + 1];
+    const DWORD n = GetTempPathW(MAX_PATH + 1, tempPath);
+    if (n == 0 || n > MAX_PATH || FAILED(CoCreateGuid(&g)))
+        return {};
+    const auto name = std::format(L"EdgeViewer-{:08x}{:04x}{:04x}{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        g.Data1, g.Data2, g.Data3, g.Data4[0], g.Data4[1], g.Data4[2], g.Data4[3],
+        g.Data4[4], g.Data4[5], g.Data4[6], g.Data4[7]);
+    const fs::path folder = fs::path(tempPath) / name;
+    if (!CreateDirectoryW(folder.c_str(), nullptr))
+        return {};
+    gs_tempFiles.push_back(folder.wstring());
+    return folder;
 }
 //------------------------------------------------------------------------
 std::wstring GenTempFile(const fs::path& path, const std::wstring& ext)
@@ -163,8 +184,8 @@ std::wstring ExpandEnv(const std::wstring& path)
                 userDirExpanded = buf.data();
         }
     }
-    if (userDirExpanded.empty())
-        userDirExpanded = pluginDir;
+    // The same folder WebView2 gets (empty or relative: the plugin's).
+    userDirExpanded = BrowserUserDataFolder(userDirExpanded, pluginDir).wstring();
 
     // Expand pseudo-vars in the requested value. Up to 4 passes so that
     // chained references (A -> B -> C -> D -> %PluginDir%) fully resolve;

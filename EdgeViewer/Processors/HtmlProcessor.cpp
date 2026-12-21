@@ -52,7 +52,8 @@ void HtmlProcessor::OpenIn(IWebView& webView) const
 	if (!std::filesystem::exists(mPath) || !std::filesystem::is_regular_file(mPath))
 		return;
 
-	mapDomains(webView, mPath.root_path());
+	const auto root = documentRoot(mPath.parent_path());
+	mapDomains(webView, root);
 
 	// The default HTML render is a REAL navigation to the local.example
 	// virtual host (mirroring OtherProcessor), so the engine fetches the
@@ -115,14 +116,14 @@ void HtmlProcessor::OpenIn(IWebView& webView) const
 	// re-decode (embedded re-render) can resolve relative subresources
 	// through the same host mapping (see IWebView::SetHtmlBaseHref).
 	{
-		auto dirUrl = urlPath(mPath.relative_path().parent_path());
+		auto dirUrl = rootUrlPath(mPath.parent_path(), root);
 		std::string base = to_utf8(scheme) + dirUrl;
 		if (!base.empty() && base.back() != '/')
 			base += '/';
 		webView.SetHtmlBaseHref(base);
 	}
 
-	auto urlNoHost = urlPath(mPath.relative_path());
+	auto urlNoHost = rootUrlPath(mPath, root);
 	auto urlFull = to_utf16(urlNoHost);
 	std::wstring nav = scheme + urlFull;
 	webView.Navigate(nav.c_str());
