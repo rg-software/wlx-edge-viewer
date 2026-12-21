@@ -573,11 +573,14 @@ HRESULT QueueConfigureWebView2(HWND hWnd, const std::wstring& fileToLoad, const 
 							// quick views with [QuickView] PassTabToTC=1; F3 lister
 							// and option-off views keep native handling. Ctrl/Alt/Meta
 							// presses are never forwarded (Ctrl+Tab stays a page no-op).
+							// Lister keys (1-8 switch the view mode, Q closes) are not
+							// forwarded while a text field has focus: typing a 3 into a
+							// form would otherwise switch Lister to hex, a q close it.
 							const auto qvIt = gs_QuickView.find(hWnd);
 							const bool tabForward = qvIt != gs_QuickView.end() && qvIt->second &&
 								to_int(GlobalSettings()["QuickView"]["PassTabToTC"]);
 							webview->AddScriptToExecuteOnDocumentCreated(
-								std::format(L"window.__evTabForward = {}; window.addEventListener('keydown', event => {{ if (event.code === 'KeyQ') window.chrome.webview.postMessage('CMD_KEY|81'); else if (event.code >= 'Digit1' && event.code <= 'Digit8') window.chrome.webview.postMessage('CMD_KEY|' + event.code.charCodeAt(5)); else if (event.code === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey && window.__evTabForward) {{ event.preventDefault(); window.chrome.webview.postMessage('CMD_TAB|0'); }} }});",
+								std::format(L"window.__evTabForward = {}; window.addEventListener('keydown', event => {{ const t = event.composedPath()[0]; const typing = t instanceof Element && (t.isContentEditable || t.matches('textarea, select, input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=range], [type=color], [type=file], [type=image])')); if (typing) {{ }} else if (event.code === 'KeyQ') window.chrome.webview.postMessage('CMD_KEY|81'); else if (event.code >= 'Digit1' && event.code <= 'Digit8') window.chrome.webview.postMessage('CMD_KEY|' + event.code.charCodeAt(5)); else if (event.code === 'Tab' && !event.ctrlKey && !event.altKey && !event.metaKey && window.__evTabForward) {{ event.preventDefault(); window.chrome.webview.postMessage('CMD_TAB|0'); }} }});",
 									tabForward ? L"true" : L"false").c_str(),
 								nullptr);
 
