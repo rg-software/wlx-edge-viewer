@@ -1,6 +1,9 @@
 #include "WlxDetect.h"
+#include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <regex>
+#include <sstream>
 #include <vector>
 #include <cstdlib>
 
@@ -13,17 +16,55 @@ std::string BuildDetectString(const mINI::INIStructure& ini)
 	static const std::vector<std::string> secs = { "HTML", "Markdown", "AsciiDoc", "URL", "MHTML", "EML", "RST", "Images", "Other" };
 
 	const auto& extIni = ini.get("Extensions");
-	auto exts = "EXT=\"" + extIni.get(secs[0]);
-
-	for (auto v = secs.begin() + 1; v != secs.end(); ++v)
-		exts += "," + extIni.get(*v);
+	std::string exts;
+	auto add = [&exts](const std::string& ext)
+	{
+		exts += (exts.empty() ? "" : "|") + ("EXT=\"" + ext + "\"");
+	};
+	for (const auto& sec : secs)
+	{
+		std::istringstream list(extIni.get(sec));
+		for (std::string ext; std::getline(list, ext, ',');)
+		{
+			// Trimmed as ExtensionInList reads it. An empty token (a
+			// missing type, "PNG,,ICO") would match directories, whatever
+			// Dirs says.
+			const auto first = ext.find_first_not_of(" \t");
+			if (first == std::string::npos)
+				continue;
+			const auto last = ext.find_last_not_of(" \t");
+			add(ext.substr(first, last - first + 1));
+		}
+	}
 
 	if (std::atoi(extIni.get("Dirs").c_str()))
-		exts += ",";	// directories match the empty extension
-
-	exts += "\"";
-
-	return std::regex_replace(exts, std::regex(","), "\"|EXT=\"");
+		add("");	// directories match the empty extension
+	return exts;
+}
+//------------------------------------------------------------------------
+bool ExtensionInList(const std::string& list, std::string ext)
+{
+	auto upper = [](std::string& s)
+	{
+		std::transform(s.begin(), s.end(), s.begin(),
+			[](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+	};
+	if (!ext.empty() && ext.front() == '.')
+		ext.erase(0, 1);
+	upper(ext);
+	std::istringstream is(list);
+	for (std::string token; std::getline(is, token, ',');)
+	{
+		const auto first = token.find_first_not_of(" \t");
+		if (first == std::string::npos)
+			continue;
+		const auto last = token.find_last_not_of(" \t");
+		token = token.substr(first, last - first + 1);
+		upper(token);
+		if (token == ext)
+			return true;
+	}
+	return false;
 }
 //------------------------------------------------------------------------
 bool CopyDetectStringBounded(const std::string& str, char* dest, int maxlen)
