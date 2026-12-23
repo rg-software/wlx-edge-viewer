@@ -261,7 +261,7 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  if (/\.md(#.*)?$/i.test(href)) {
+  if (/\.(?:md|markdown)(#.*)?$/i.test(href)) {
     const url = new URL(href, document.baseURI);
     const curDir = new URL(document.baseURI).pathname.replace(/\/[^/]*$/, '/');
     const linkDir = url.pathname.replace(/\/[^/]*$/, '/');
