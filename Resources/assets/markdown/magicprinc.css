@@ -37,17 +37,6 @@ code:not(:where(pre *)) { white-space: normal; overflow-wrap: anywhere; }
 pre { font-size: 12.4px; line-height: 1.6; }
 pre, code, tt { background-color: #FCFEF8; }
 pre code { background-color: transparent; font-size: inherit; }
-/* Diagrams: render as clean centered SVG, no code-block chrome */
-pre.mermaid { background-color: transparent; border: 0 none; padding: 0; font-family: inherit; color: inherit; text-align: left; overflow: auto; cursor: grab; }
-pre.mermaid.ev-dragging { cursor: grabbing; user-select: none; }
-pre.mermaid svg { max-width: none !important; height: auto; display: block; }
-.ev-diagram { background-color: #FFFFFF; border: 1px solid #D9DFE5; border-radius: 4px; padding: 12px; margin: 12px 0; overflow: auto; text-align: center; }
-.ev-diagram { cursor: grab; }
-.ev-diagram.ev-dragging { cursor: grabbing; user-select: none; }
-.ev-diagram svg { -webkit-user-drag: none; }
-.ev-diagram svg { height: auto; display: block; margin: 0 auto; }
-.ev-diagram-loading { color: #666666; font-size: 14px; text-align: left; }
-.ev-diagram-error { color: #B02A37; font-size: 14px; white-space: pre-wrap; margin-bottom: 8px; }
 /* highlight.js: no extra padding inside pre; reserve space for the copy button */
 #content pre > code.hljs { padding: 0; background-color: transparent; overflow: visible; }
 .md-code-block > pre { padding-inline-end: 42px; }
@@ -85,39 +74,6 @@ li:not(:where(table *, :has(p, pre, table))) { line-height: 1.6; }
 /* EdgeViewer loader has no doctype -> quirks mode resets table font-size to 16px; force inheritance */
 table { font-size: inherit; }
 table th, table td { line-height: 1.8; }
-/* TC lister search: highlight all matches, current one stronger */
-::highlight(ev-find-all) { background-color: #FFE58A; color: #000000; }
-::highlight(ev-find-current) { background-color: #FFB020; color: #000000; }
 /* Thin subtle horizontal rule */
 hr { height: 1px; border: 0 none; padding: 0; margin: 15px 0; background-color: #D9DFE5; color: #D9DFE5; }
 @media (max-width: 480px) { body { margin: 0; padding: 16px; } }
-
-/* Collapsible JSON / YAML tree */
-.ev-tree { background-color: #FFFFFF; border: 1px solid #D9DFE5; border-radius: 4px; padding: 10px 12px; margin: 10.5px 0; font-family: "JetBrainsMono Nerd Font Mono", "Cascadia Code PL", Consolas, monospace; font-size: 13.4px; line-height: 1.7; word-spacing: normal; overflow: auto; }
-.ev-tree-loading { color: #666666; }
-.ev-tree-row, .ev-tree-close { white-space: pre; padding-left: calc(var(--depth, 0) * 1.5em); }
-.ev-tree-toggle { display: inline-block; width: 1.4em; color: #555555; cursor: pointer; user-select: none; font-weight: 700; }
-.ev-tree-toggle:hover { color: #0A1F3D; }
-.ev-tree-toggle-empty { cursor: default; }
-.ev-tree-key { color: #005CC5; cursor: help; }
-.ev-tree-key:hover { text-decoration: underline; }
-.ev-tree-string { color: #032F62; }
-.ev-tree-number { color: #005CC5; }
-.ev-tree-bool { color: #B02A37; }
-.ev-tree-null { color: #6A737D; font-style: italic; }
-.ev-tree-punct { color: #24292E; }
-.ev-tree-summary { color: #6A737D; font-style: italic; }
-
-/* CSV / TSV table */
-.ev-csv { overflow: auto; margin: 10.5px 0; }
-.ev-csv-table { width: auto; }
-.ev-csv-table th { white-space: nowrap; position: sticky; top: 0; z-index: 1; }
-.ev-csv-table td { white-space: pre; }
-/* Markdown table of contents */
-#ev-toc { background: #FFFFFF; border: 1px solid #D9DFE5; border-radius: 4px; padding: 10px 14px; margin: 10.5px 0 16px; }
-.ev-toc-title { font-weight: 700; color: #0A1F3D; font-size: 16px; margin-bottom: 6px; }
-.ev-toc-list { list-style: none; margin: 0; padding: 0; }
-.ev-toc-item { padding-left: calc((var(--lvl, 1) - 1) * 1.2em); line-height: 1.7; }
-.ev-toc-item a { color: #174484; text-decoration: none; }
-.ev-toc-item a:hover { text-decoration: underline; }
-
