@@ -1,10 +1,10 @@
 @import url("style.css");
 :root { color-scheme: light; }
-html, body { background-color: #FCFCFC; color: #000000; }
-body { font-family: Bookerly, Inter, Roboto, Tahoma, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px; line-height: 1.4; word-spacing: 0.05em; font-kerning: normal; text-rendering: optimizeLegibility; font-variant-ligatures: common-ligatures; }
+html, body { background-color: #FAFAFA; color: #000000; }
+body { font-family: Bookerly, Inter, Roboto, Tahoma, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px; line-height: 1.4; word-spacing: 0.05em; }
 pre, code, tt, kbd, samp { font-family: "JetBrainsMono Nerd Font Mono", "Cascadia Code PL", Consolas, monospace; color: #000000; word-spacing: normal; }
-code, tt, kbd, samp { font-size: 14px; }
-pre { font-size: 12.4px; line-height: 1.6; }
+code, tt, kbd, samp { font-size: 16px; }
+pre { font-size: 16px; line-height: 1.6; }
 pre, code, tt { background-color: #FCFEF8; }
 pre code { background-color: transparent; font-size: inherit; }
 .header .label, .attachments .meta, .save-status { color: #000000; } .text-body { font-family: inherit; }
@@ -17,7 +17,7 @@ a { color: #174484; }
 .body h4:not(:where(table *)) { font-size: 17px; }
 .body h5:not(:where(table *)) { font-size: 15px; }
 .body h6:not(:where(table *)) { font-size: 15px; }
-.body p:not(:where(table *, pre *, h1 *, h2 *, h3 *, h4 *, h5 *, h6 *)) { margin-block: 10.5px; line-height: 1.8; font-size: 17px; color: #020202; word-spacing: 0.09em; letter-spacing: normal; font-kerning: normal; text-rendering: optimizeLegibility; font-variant-ligatures: common-ligatures; }
+.body p:not(:where(table *, pre *, h1 *, h2 *, h3 *, h4 *, h5 *, h6 *)) { margin-block: 10.5px; line-height: 1.8; }
 .body li:not(:where(table *, :has(p, pre, table))) { line-height: 1.6; }
-.text-body { line-height: 1.8; font-size: 17px; color: #020202; word-spacing: 0.09em; font-kerning: normal; text-rendering: optimizeLegibility; font-variant-ligatures: common-ligatures; }
+.text-body { line-height: 1.6; }
 :where(.body table) { font-size: inherit; }

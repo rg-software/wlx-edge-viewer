@@ -1,10 +1,10 @@
 @import url("asciidoctor-dark.css");
 :root { color-scheme: dark; }
 html, body { background-color: #2B2B2B; color: #A9B7C6; }
-body { font-family: Bookerly, Inter, Roboto, Tahoma, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px; line-height: 1.4; word-spacing: 0.05em; font-kerning: normal; text-rendering: optimizeLegibility; font-variant-ligatures: common-ligatures; }
+body { font-family: Bookerly, Inter, Roboto, Tahoma, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px; line-height: 1.4; word-spacing: 0.05em; }
 pre, code, tt, kbd, samp { font-family: "JetBrainsMono Nerd Font Mono", "Cascadia Code PL", Consolas, monospace; color: #A9B7C6; word-spacing: normal; }
-code, tt, kbd, samp { font-size: 14px; }
-#target :not(pre) > code { font-size: 14px; }
+code, tt, kbd, samp { font-size: 16px; }
+#target :not(pre) > code { font-size: 16px; }
 p, li, dd, dt, blockquote, h1, h2, h3, h4, h5, h6, th, td, .details, .admonitionblock td.content { color: #A9B7C6; } #header, #content, #footnotes, #footer, #toc.toc2 { color: #A9B7C6; background-color: #2B2B2B; } #footer-text { color: #A9B7C6; } h1, h2, h3, h4, h5, h6, #toctitle, blockquote, .quoteblock { font-family: inherit; }
 a { color: #589DF6; }
 /* Reading typography: same scale as Markdown */
@@ -19,9 +19,9 @@ h6:not(:where(table *)) { font-size: 15px; }
 #target p, #target blockquote, #target dt, #target td.content, #target span.alt, #target summary { font-size: 17px; }
 #target .quoteblock blockquote, #target .quoteblock p, #target .quoteblock blockquote p { text-align: start; line-height: 1.8; }
 details > summary:focus-visible { outline: 2px solid #589DF6; }
-p:not(:where(table *, pre *, h1 *, h2 *, h3 *, h4 *, h5 *, h6 *)) { margin-block-end: 0.875em; line-height: 1.8; font-size: 17px; color: #A9B7C6; word-spacing: 0.09em; letter-spacing: normal; font-kerning: normal; text-rendering: optimizeLegibility; font-variant-ligatures: common-ligatures; }
+p:not(:where(table *, pre *, h1 *, h2 *, h3 *, h4 *, h5 *, h6 *)) { margin-block-end: 0.875em; line-height: 1.8; }
 li:not(:where(table *, :has(p, pre, table))) { line-height: 1.6; }
-.literalblock pre, .listingblock > .content > pre, .listingblock > .content > pre.highlight, .listingblock > .content > pre[class*="highlight"], pre { font-size: 12.4px; line-height: 1.6; background-color: #313335; }
+.literalblock pre, .listingblock > .content > pre, .listingblock > .content > pre.highlight, .listingblock > .content > pre[class*="highlight"], pre { font-size: 16px; line-height: 1.6; background-color: #313335; }
 #target pre > code.hljs, #target .listingblock > .content > pre > code.hljs { padding: 0; background-color: transparent; overflow: visible; }
 pre.hljs { background-color: #313335; }
 code.hljs { background-color: #313335; }
