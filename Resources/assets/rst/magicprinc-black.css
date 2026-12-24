@@ -29,7 +29,7 @@ li:not(:where(table *, :has(p, pre, table))) { line-height: 1.6; }
 #content li > :is(ul, ol) { margin-block: 4px 0; }
 #content > :first-child { margin-block-start: 0; }
 #content > :last-child { margin-block-end: 0; }
-pre { font-size: 12.4px; line-height: 1.6; }
+pre { font-size: 13.4px; line-height: 1.6; }
 pre, code, tt, .literal { background-color: #313335; }
 pre code { background-color: transparent; font-size: inherit; }
 /* highlight.js: no extra padding inside pre; keep theme background */
@@ -50,7 +50,7 @@ code.hljs { background-color: #313335; }
 .hljs .hljs-variable, .hljs .hljs-params, .hljs .hljs-subst { color: #A9B7C6; }
 .hljs .hljs-deletion { color: #FF6B68; }
 .hljs .hljs-addition { color: #6A8759; }
-table { font-size: inherit; }
+table { font-size: 16px; }
 table th, table td { line-height: 1.8; }
 /* Thin subtle horizontal rule */
 hr { height: 1px; border: 0 none; padding: 0; margin: 15px 0; background-color: #555555; color: #555555; }
