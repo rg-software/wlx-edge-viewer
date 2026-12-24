@@ -8,6 +8,9 @@ body {
   font-size: 17px;
   line-height: 1.4;
   word-spacing: 0.05em;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  font-variant-ligatures: common-ligatures;
 }
 
 blockquote, h1, h2, h3, h4, h5, h6, table tr {
@@ -66,6 +69,12 @@ h6:not(:where(table *)) { font-size: 15px; }
 p:not(:where(table *, pre *, h1 *, h2 *, h3 *, h4 *, h5 *, h6 *)) {
   margin-block: 10.5px;
   line-height: 1.8;
+  color: #A9B7C6;
+  word-spacing: 0.09em;
+  letter-spacing: normal;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+  font-variant-ligatures: common-ligatures;
 }
 li:not(:where(table *, :has(p, pre, table))) { line-height: 1.6; }
 /* Lists: compact spacing between items, compact nested lists */
