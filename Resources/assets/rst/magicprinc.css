@@ -1,0 +1,46 @@
+@import url("rst-github.css");
+:root { color-scheme: light; }
+html, body { background-color: #FCFCFC; color: #000000; }
+body { font-family: Bookerly, Inter, Roboto, Tahoma, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px; line-height: 1.4; word-spacing: 0.05em; font-kerning: normal; text-rendering: optimizeLegibility; font-variant-ligatures: common-ligatures; }
+pre, code, tt, kbd, samp, .literal { font-family: "JetBrainsMono Nerd Font Mono", "Cascadia Code PL", Consolas, monospace; color: #000000; word-spacing: normal; }
+code, tt, kbd, samp, .literal { font-size: 16px; }
+code:not(:where(pre *)) { white-space: normal; overflow-wrap: anywhere; }
+p, li, dd, dt, blockquote, h1, h2, h3, h4, h5, h6, th, td { color: #000000; }
+a { color: #174484; text-decoration: underline; }
+/* Tables: single 1px gray grid and light-blue header row */
+table { border-collapse: collapse; border-spacing: 0; }
+table tr { background-color: #FCFCFC; border-top: 0; }
+table tr:nth-child(2n) { background-color: #F7FBEC; }
+table tr th, table tr td { border: 1px solid #D9DFE5; }
+table tr th { background-color: #F1F7FC; }
+/* Reading typography */
+h1:not(:where(table *)), h2:not(:where(table *)), h3:not(:where(table *)), h4:not(:where(table *)), h5:not(:where(table *)), h6:not(:where(table *)) { color: #0A1F3D; font-weight: 700; }
+h1:not(:where(table *)) { font-size: 29px; }
+h2:not(:where(table *)) { font-size: 25px; }
+h3:not(:where(table *)) { font-size: 19px; }
+h4:not(:where(table *)) { font-size: 17px; }
+h5:not(:where(table *)) { font-size: 15px; }
+h6:not(:where(table *)) { font-size: 15px; }
+p:not(:where(table *, pre *, h1 *, h2 *, h3 *, h4 *, h5 *, h6 *)) { margin-block: 10.5px; line-height: 1.8; font-size: 17px; color: #020202; word-spacing: 0.09em; letter-spacing: normal; font-kerning: normal; text-rendering: optimizeLegibility; font-variant-ligatures: common-ligatures; }
+li:not(:where(table *, :has(p, pre, table))) { line-height: 1.6; }
+/* Lists: compact spacing between items, compact nested lists */
+#content li { margin-block: 0; line-height: 1.6; }
+#content li + li { margin-block-start: 4px; }
+#content li > :is(ul, ol) { margin-block: 4px 0; }
+#content > :first-child { margin-block-start: 0; }
+#content > :last-child { margin-block-end: 0; }
+pre { font-size: 16px; line-height: 1.6; }
+pre, code, tt, .literal { background-color: #FCFEF8; }
+pre code { background-color: transparent; font-size: inherit; }
+/* highlight.js: no extra padding inside pre; keep theme background */
+#content pre > code.hljs { padding: 0; background-color: transparent; overflow: visible; }
+pre.hljs { background-color: #FCFEF8; }
+/* highlight.js token contrast on #FCFEF8 */
+.hljs .hljs-built_in, .hljs .hljs-symbol { color: #A34700; }
+.hljs .hljs-doctag, .hljs .hljs-keyword, .hljs .hljs-meta .hljs-keyword, .hljs .hljs-template-tag, .hljs .hljs-template-variable, .hljs .hljs-type, .hljs .hljs-variable.language_ { color: #B02A37; }
+.hljs .hljs-name, .hljs .hljs-quote, .hljs .hljs-selector-pseudo, .hljs .hljs-selector-tag { color: #17692C; }
+table { font-size: inherit; }
+table th, table td { line-height: 1.8; }
+/* Thin subtle horizontal rule */
+hr { height: 1px; border: 0 none; padding: 0; margin: 15px 0; background-color: #D9DFE5; color: #D9DFE5; }
+@media (max-width: 480px) { body { margin: 0; padding: 16px; } }
