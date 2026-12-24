@@ -4,4 +4,3 @@ html, body { background-color: #2B2B2B; color: #A9B7C6; }
 body { font-family: Bookerly, Inter, Roboto, Tahoma, "Segoe UI", Helvetica, Arial, sans-serif; }
 .thumbnail-viewer-overall, .thumbnail-viewer-caption { background-color: #2B2B2B; } .thumbnail-viewer-label, .thumbnail-viewer-caption { color: #A9B7C6; }
 
-/* highlight.js: Darcula syntax colours on #313335 */
