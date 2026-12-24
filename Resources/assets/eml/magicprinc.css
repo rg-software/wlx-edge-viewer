@@ -4,7 +4,7 @@ html, body { background-color: #FCFCFC; color: #000000; }
 body { font-family: Bookerly, Inter, Roboto, Tahoma, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px; line-height: 1.4; word-spacing: 0.05em; font-kerning: normal; text-rendering: optimizeLegibility; font-variant-ligatures: common-ligatures; }
 pre, code, tt, kbd, samp { font-family: "JetBrainsMono Nerd Font Mono", "Cascadia Code PL", Consolas, monospace; color: #000000; word-spacing: normal; }
 code, tt, kbd, samp { font-size: 14px; }
-pre { font-size: 13.4px; line-height: 1.6; }
+pre { font-size: 12.4px; line-height: 1.6; }
 pre, code, tt { background-color: #FCFEF8; }
 pre code { background-color: transparent; font-size: inherit; }
 .header .label, .attachments .meta, .save-status { color: #000000; } .text-body { font-family: inherit; }
