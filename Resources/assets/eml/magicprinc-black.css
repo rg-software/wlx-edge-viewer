@@ -35,3 +35,4 @@ a { color: #589DF6; }
 .hljs .hljs-variable, .hljs .hljs-params, .hljs .hljs-subst { color: #A9B7C6; }
 .hljs .hljs-deletion { color: #FF6B68; }
 .hljs .hljs-addition { color: #6A8759; }
+:where(.body table) { font-size: inherit; }
