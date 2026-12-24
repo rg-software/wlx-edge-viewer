@@ -27,9 +27,9 @@ pre.hljs { background-color: #313335; }
 code.hljs { background-color: #313335; }
 pre code { background-color: transparent; font-size: inherit; }
 /* highlight.js: Darcula syntax colours on #313335 */
-.hljs .hljs-comment, .hljs .hljs-quote { color: #808080; font-style: italic; }
+.hljs .hljs-comment, .hljs .hljs-quote { color: #9BA5B0; font-style: italic; }
 .hljs .hljs-keyword, .hljs .hljs-doctag, .hljs .hljs-meta .hljs-keyword, .hljs .hljs-template-tag, .hljs .hljs-template-variable, .hljs .hljs-variable.language_ { color: #CC7832; }
-.hljs .hljs-string, .hljs .hljs-regexp, .hljs .hljs-code { color: #6A8759; }
+.hljs .hljs-string, .hljs .hljs-regexp, .hljs .hljs-code { color: #8FBC72; }
 .hljs .hljs-number, .hljs .hljs-literal { color: #6897BB; }
 .hljs .hljs-title, .hljs .hljs-section, .hljs .hljs-title.function_, .hljs .hljs-function .hljs-title { color: #FFC66D; }
 .hljs .hljs-built_in, .hljs .hljs-symbol, .hljs .hljs-selector-class, .hljs .hljs-selector-id { color: #9876AA; }
@@ -39,7 +39,7 @@ pre code { background-color: transparent; font-size: inherit; }
 .hljs .hljs-meta { color: #BBB529; }
 .hljs .hljs-variable, .hljs .hljs-params, .hljs .hljs-subst { color: #A9B7C6; }
 .hljs .hljs-deletion { color: #FF6B68; }
-.hljs .hljs-addition { color: #6A8759; }
+.hljs .hljs-addition { color: #8FBC72; }
 /* Tables: scope grid/zebra/tint to .tableblock only (no grid on admonition/list tables) */
 table.tableblock { background-color: #2B2B2B; border-color: #555555; border-collapse: collapse; border-spacing: 0; font-size: 16px; }
 :is(table, th, td).tableblock { border-color: #555555; }

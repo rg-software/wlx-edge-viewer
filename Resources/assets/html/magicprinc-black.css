@@ -1,5 +1,5 @@
 :root { color-scheme: dark; }
-html, body { background-color: #2B2B2B; color: #A9B7C6; }
+html, body { background-color: #2B2B2B; }
 body { font-family: Bookerly, Inter, Roboto, Tahoma, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 17px; line-height: 1.4; word-spacing: 0.05em; font-kerning: normal; text-rendering: optimizeLegibility; font-variant-ligatures: common-ligatures; }
 pre, code, tt, kbd, samp { font-family: "JetBrainsMono Nerd Font Mono", "Cascadia Code PL", Consolas, monospace; color: #A9B7C6; word-spacing: normal; }
 code, tt, kbd, samp { font-size: 14px; }
